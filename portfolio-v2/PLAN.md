@@ -10,8 +10,8 @@ Keep this true: a new session reads it first.
 - State: building
   <!-- one of: not started · planning · waiting for go · building · done -->
 - Branch: redesign/portfolio-v2
-- Last finished group: B Frame
-- Next action: Group C Top (Hero.tsx, NowLearning.tsx)
+- Last finished group: C Top
+- Next action: Group D Work (SectionHeading.tsx, Work.tsx, Design.tsx, ProjectModal.tsx)
 - Blocked by: nothing
 
 ## 1. What I understand
@@ -42,8 +42,8 @@ Work top to bottom. After each group: tick the rows, update Status, add a log li
 | [x] | B Frame | `Nav.tsx` | Work/Design/About/Contact links, `IntersectionObserver` `aria-current`, `kn-theme`, SVG icons, mobile menu | Theme persists; Escape/click closes menu |
 | [x] | B Frame | `Footer.tsx` | Current year, `profile.displayName`, `siteSource`, `#top` | Matches reference `.footer` markup |
 | [x] | B Frame | `Reveal.tsx` | `y: 12`, `0.48s`, `[0.2, 0.7, 0.2, 1]`, reduced-motion static div | Sections reveal cleanly, static under reduced motion |
-| [ ] | C Top | `Hero.tsx` | Reference copy, primary/ghost actions, `hero-figure` + lazy `HeroScene` + Libra caption | `#hero` renders scene/fallback, no `Reveal` |
-| [ ] | C Top | `NowLearning.tsx` | New `.now` section mapping `learning` into `.now-grid` | Three learning items render under `#now-title` |
+| [x] | C Top | `Hero.tsx` | Reference copy, primary/ghost actions, `hero-figure` + lazy `HeroScene` + Libra caption | `#hero` renders scene/fallback, no `Reveal` |
+| [x] | C Top | `NowLearning.tsx` | New `.now` section mapping `learning` into `.now-grid` | Three learning items render under `#now-title` |
 | [ ] | D Work | `SectionHeading.tsx` | New `.section-head` with `.beam`, `h2`, optional `.lead` | Shared by Work, Design, About/Contact? |
 | [ ] | D Work | `Work.tsx` | New `#work` with `features` (image or typographic tile, odd `.feature-reverse`) and `moreProjects` | Both features + 3 rows match reference |
 | [ ] | D Work | `Design.tsx` | New `#design.ruled` with `.design-banners`, `.design-poster`, `designNote`, modal trigger state | Clicking any piece opens `ProjectModal` |
@@ -78,3 +78,4 @@ Newest last. One line each: what happened → what I did.
 - Branched `redesign/portfolio-v2` from `main`, read reference/data/components once, filled `PLAN.md` and set State to `waiting for go`.
 - Group A: copied `portfolio-v2/files/.` into repo root and updated `PLAN.md`.
 - Group B: updated `App.tsx`, `Nav.tsx`, `Footer.tsx`, `Reveal.tsx` and updated `PLAN.md`.
+- Group C: updated `Hero.tsx`, added `NowLearning.tsx`, and updated `PLAN.md`.
