@@ -1,20 +1,20 @@
 import { useEffect, useRef } from "react"
 import { AnimatePresence, motion } from "motion/react"
-import type { Project } from "../data/projects"
+import type { DesignPiece } from "../data/projects"
 
 interface ProjectModalProps {
-  project: Project | null
+  piece: DesignPiece | null
   onClose: () => void
 }
 
-export default function ProjectModal({ project, onClose }: ProjectModalProps) {
+export default function ProjectModal({ piece, onClose }: ProjectModalProps) {
   const panel = useRef<HTMLDivElement>(null)
   const returnFocus = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
-    if (!project) return
+    if (!piece) return
 
-    returnFocus.current = document.activeElement as HTMLElement
+    returnFocus.current = document.activeElement as HTMLElement | null
     document.body.style.overflow = "hidden"
     panel.current?.focus()
 
@@ -29,7 +29,10 @@ export default function ProjectModal({ project, onClose }: ProjectModalProps) {
       const first = focusable[0]
       const last = focusable[focusable.length - 1]
 
-      if (e.shiftKey && document.activeElement === first) {
+      if (
+        e.shiftKey &&
+        (document.activeElement === first || document.activeElement === panel.current)
+      ) {
         e.preventDefault()
         last.focus()
       } else if (!e.shiftKey && document.activeElement === last) {
@@ -44,88 +47,55 @@ export default function ProjectModal({ project, onClose }: ProjectModalProps) {
       document.body.style.overflow = ""
       returnFocus.current?.focus()
     }
-  }, [project, onClose])
+  }, [piece, onClose])
 
   return (
     <AnimatePresence>
-      {project && (
+      {piece && (
         <motion.div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-5 backdrop-blur-sm"
+          className="scrim"
+          id="scrim"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
           onClick={onClose}
-          role="dialog"
-          aria-modal="true"
-          aria-label={project.title}
         >
           <motion.div
             ref={panel}
+            className="dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="dialog-title"
             tabIndex={-1}
-            role="document"
             onClick={e => e.stopPropagation()}
-            initial={{ opacity: 0, y: 16, scale: 0.98 }}
+            initial={{ opacity: 0, y: 12, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.98 }}
-            transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-            className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-card border border-border bg-surface p-6 outline-none sm:p-8"
+            transition={{ duration: 0.24, ease: [0.2, 0.7, 0.2, 1] }}
           >
-            {project.image && (
-              <img
-                src={project.image}
-                alt={project.title}
-                className="mb-5 aspect-[16/10] w-full rounded-control object-cover"
-              />
-            )}
-
-            <h2 className="font-display text-2xl font-bold text-foreground">
-              {project.title}
-            </h2>
-            <p className="mt-3 leading-relaxed text-foreground-muted">
-              {project.description}
+            <img
+              id="dialog-img"
+              src={piece.src}
+              alt={piece.alt}
+              width={piece.width}
+              height={piece.height}
+            />
+            <h3 id="dialog-title">{piece.title}</h3>
+            <p className="muted" id="dialog-desc">
+              {piece.description}
             </p>
-
-            <ul className="mt-5 flex flex-wrap gap-1.5">
-              {project.tags.map(tag => (
-                <li
-                  key={tag}
-                  className="rounded-control border border-border px-2 py-0.5 font-mono text-xs text-foreground-muted"
-                >
-                  {tag}
-                </li>
-              ))}
-            </ul>
-
-            <div className="mt-6 flex flex-wrap gap-3 border-t border-border pt-5">
-              {project.liveUrl && (
-                <a
-                  href={project.liveUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-control bg-accent px-4 py-3 text-sm font-semibold text-white transition hover:brightness-110"
-                >
-                  <i className="fas fa-external-link-alt" aria-hidden="true" /> Live
-                </a>
-              )}
-              {project.githubUrl && (
-                <a
-                  href={project.githubUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-control border border-border px-4 py-3 text-sm font-semibold text-foreground transition hover:border-accent"
-                >
-                  <i className="fab fa-github" aria-hidden="true" /> Code
-                </a>
-              )}
-              <button
-                type="button"
-                onClick={onClose}
-                className="ml-auto inline-flex items-center gap-2 rounded-control border border-border px-4 py-3 text-sm font-semibold text-foreground-muted transition hover:border-accent hover:text-foreground"
-              >
-                <i className="fas fa-times" aria-hidden="true" /> Close
-              </button>
-            </div>
+            <p className="meta" id="dialog-tools">
+              {piece.tools}
+            </p>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              id="dialog-close"
+              onClick={onClose}
+            >
+              Close
+            </button>
           </motion.div>
         </motion.div>
       )}
