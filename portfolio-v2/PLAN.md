@@ -10,8 +10,8 @@ Keep this true: a new session reads it first.
 - State: building
   <!-- one of: not started · planning · waiting for go · building · done -->
 - Branch: redesign/portfolio-v2
-- Last finished group: A Copy
-- Next action: Group B Frame (App.tsx, Nav.tsx, Footer.tsx, Reveal.tsx)
+- Last finished group: B Frame
+- Next action: Group C Top (Hero.tsx, NowLearning.tsx)
 - Blocked by: nothing
 
 ## 1. What I understand
@@ -38,10 +38,10 @@ Work top to bottom. After each group: tick the rows, update Status, add a log li
 | Done | Group | File | What changes | How I will know it works |
 | --- | --- | --- | --- | --- |
 | [x] | A Copy | `portfolio-v2/files/` into repo | Copy finished data, styles, `index.html`, `HeroScene`, icons, images, `ui-check.mjs` | Files present at root/src/public/scripts |
-| [ ] | B Frame | `App.tsx` | Skip link (`#top`), `Nav`, `<main>`, 6 sections, `Footer`, `MotionConfig` | Imports match new components |
-| [ ] | B Frame | `Nav.tsx` | Work/Design/About/Contact links, `IntersectionObserver` `aria-current`, `kn-theme`, SVG icons, mobile menu | Theme persists; Escape/click closes menu |
-| [ ] | B Frame | `Footer.tsx` | Current year, `profile.displayName`, `siteSource`, `#top` | Matches reference `.footer` markup |
-| [ ] | B Frame | `Reveal.tsx` | `y: 12`, `0.48s`, `[0.2, 0.7, 0.2, 1]`, reduced-motion static div | Sections reveal cleanly, static under reduced motion |
+| [x] | B Frame | `App.tsx` | Skip link (`#top`), `Nav`, `<main>`, 6 sections, `Footer`, `MotionConfig` | Imports match new components |
+| [x] | B Frame | `Nav.tsx` | Work/Design/About/Contact links, `IntersectionObserver` `aria-current`, `kn-theme`, SVG icons, mobile menu | Theme persists; Escape/click closes menu |
+| [x] | B Frame | `Footer.tsx` | Current year, `profile.displayName`, `siteSource`, `#top` | Matches reference `.footer` markup |
+| [x] | B Frame | `Reveal.tsx` | `y: 12`, `0.48s`, `[0.2, 0.7, 0.2, 1]`, reduced-motion static div | Sections reveal cleanly, static under reduced motion |
 | [ ] | C Top | `Hero.tsx` | Reference copy, primary/ghost actions, `hero-figure` + lazy `HeroScene` + Libra caption | `#hero` renders scene/fallback, no `Reveal` |
 | [ ] | C Top | `NowLearning.tsx` | New `.now` section mapping `learning` into `.now-grid` | Three learning items render under `#now-title` |
 | [ ] | D Work | `SectionHeading.tsx` | New `.section-head` with `.beam`, `h2`, optional `.lead` | Shared by Work, Design, About/Contact? |
@@ -77,3 +77,4 @@ Newest last. One line each: what happened → what I did.
 
 - Branched `redesign/portfolio-v2` from `main`, read reference/data/components once, filled `PLAN.md` and set State to `waiting for go`.
 - Group A: copied `portfolio-v2/files/.` into repo root and updated `PLAN.md`.
+- Group B: updated `App.tsx`, `Nav.tsx`, `Footer.tsx`, `Reveal.tsx` and updated `PLAN.md`.

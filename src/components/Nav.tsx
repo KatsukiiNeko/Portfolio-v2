@@ -1,39 +1,36 @@
 import { useEffect, useState } from "react"
+import { profile } from "../data/profile"
 
 const links = [
+  { id: "work", label: "Work" },
+  { id: "design", label: "Design" },
   { id: "about", label: "About" },
-  { id: "education", label: "Education" },
-  { id: "expertise", label: "Expertise" },
-  { id: "experience", label: "Experience" },
-  { id: "achievements", label: "Achievements" },
-  { id: "interests", label: "Interests" },
   { id: "contact", label: "Contact" },
 ]
 
 export default function Nav() {
-  const [theme, setTheme] = useState<"dark" | "light">(
-    () => (localStorage.getItem("kn-theme") as "dark" | "light") || "dark",
+  const [theme, setTheme] = useState<"dark" | "light">(() =>
+    document.documentElement.dataset.theme === "light" ? "light" : "dark",
   )
   const [open, setOpen] = useState(false)
-  const [scrolled, setScrolled] = useState(false)
-  const [active, setActive] = useState("about")
+  const [active, setActive] = useState("")
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
-    localStorage.setItem("kn-theme", theme)
+    try {
+      localStorage.setItem("kn-theme", theme)
+    } catch {
+      // ignore storage access errors
+    }
   }, [theme])
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 20)
-    onScroll()
-    window.addEventListener("scroll", onScroll, { passive: true })
-    return () => window.removeEventListener("scroll", onScroll)
-  }, [])
-
-  useEffect(() => {
     const observer = new IntersectionObserver(
-      entries =>
-        entries.forEach(entry => entry.isIntersecting && setActive(entry.target.id)),
+      entries => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) setActive(entry.target.id)
+        })
+      },
       { rootMargin: "-72px 0px -60% 0px" },
     )
     links.forEach(({ id }) => {
@@ -44,99 +41,116 @@ export default function Nav() {
   }, [])
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false)
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false)
+    }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
   }, [])
 
+  const isDark = theme === "dark"
+
   return (
-    <header
-      className={`fixed inset-x-0 top-0 z-50 h-[72px] border-b transition-colors duration-200 ${
-        scrolled
-          ? "border-border bg-background/85 backdrop-blur-xl"
-          : "border-transparent bg-background/40 backdrop-blur-md"
-      }`}
-    >
-      <nav
-        aria-label="Main navigation"
-        className="container-page flex h-full items-center justify-between gap-4"
-      >
-        <a
-          href="#top"
-          className="flex items-center gap-2.5 py-2 font-display text-lg font-extrabold tracking-tight text-foreground"
-        >
-          <img
-            src="/assets/images/libra-icon.svg"
-            alt=""
+    <header className="header">
+      <nav className="wrap header-inner" aria-label="Main navigation">
+        <a className="brand" href="#top">
+          <svg
+            viewBox="8 20 84 52"
+            fill="none"
+            strokeWidth="8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
             aria-hidden="true"
-            className="size-7"
-          />
-          Katsukii Neko
+          >
+            <path d="M14 44 H32 A18 18 0 0 1 68 44 H86" stroke="var(--c-accent-text)" />
+            <path d="M14 66 H86" stroke="var(--c-foreground)" />
+          </svg>
+          {profile.displayName}
         </a>
 
-        <ul className="hidden items-center gap-1 lg:flex">
+        <div className="header-actions">
+          <ul className="nav">
+            {links.map(link => (
+              <li key={link.id}>
+                <a
+                  href={`#${link.id}`}
+                  aria-current={active === link.id ? "true" : undefined}
+                >
+                  {link.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+
+          <button
+            type="button"
+            className="icon-btn"
+            id="theme-btn"
+            onClick={() => setTheme(isDark ? "light" : "dark")}
+            aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
+          >
+            {isDark ? (
+              <svg
+                id="icon-sun"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4" />
+              </svg>
+            ) : (
+              <svg
+                id="icon-moon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z" />
+              </svg>
+            )}
+          </button>
+
+          <button
+            type="button"
+            className="icon-btn menu-btn"
+            id="menu-btn"
+            onClick={() => setOpen(prev => !prev)}
+            aria-label="Toggle navigation menu"
+            aria-expanded={open}
+            aria-controls="mobile-menu"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              <path
+                id="menu-path"
+                d={open ? "M6 6l12 12M18 6L6 18" : "M4 7h16M4 12h16M4 17h16"}
+              />
+            </svg>
+          </button>
+        </div>
+      </nav>
+
+      <div className="mobile-menu" id="mobile-menu" hidden={!open}>
+        <ul>
           {links.map(link => (
             <li key={link.id}>
               <a
                 href={`#${link.id}`}
                 aria-current={active === link.id ? "true" : undefined}
-                className={`flex min-h-11 items-center rounded-control px-3 text-sm font-medium transition-colors duration-200 ${
-                  active === link.id
-                    ? "bg-accent-muted text-foreground"
-                    : "text-foreground-muted hover:text-foreground"
-                }`}
-              >
-                {link.label}
-              </a>
-            </li>
-          ))}
-        </ul>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-            aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
-            className="flex size-11 items-center justify-center rounded-control border border-border bg-surface text-foreground transition-colors duration-200 hover:border-accent"
-          >
-            <i
-              className={theme === "dark" ? "fas fa-sun" : "fas fa-moon"}
-              aria-hidden="true"
-            />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setOpen(!open)}
-            aria-expanded={open}
-            aria-controls="mobile-menu"
-            aria-label="Toggle navigation menu"
-            className="flex size-11 items-center justify-center rounded-control border border-border bg-surface text-foreground transition-colors duration-200 hover:border-accent lg:hidden"
-          >
-            <i
-              className={open ? "fas fa-times" : "fas fa-bars"}
-              aria-hidden="true"
-            />
-          </button>
-        </div>
-      </nav>
-
-      <div
-        id="mobile-menu"
-        hidden={!open}
-        className="max-h-[calc(100dvh-72px)] overflow-y-auto border-t border-border bg-background/95 backdrop-blur-xl lg:hidden"
-      >
-        <ul className="container-page py-3">
-          {links.map(link => (
-            <li key={link.id}>
-              <a
-                href={`#${link.id}`}
                 onClick={() => setOpen(false)}
-                className={`block rounded-control px-3 py-3 text-base ${
-                  active === link.id
-                    ? "bg-accent-muted text-foreground"
-                    : "text-foreground-muted"
-                }`}
               >
                 {link.label}
               </a>
