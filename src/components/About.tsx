@@ -1,35 +1,64 @@
-import Section from "./Section"
 import Reveal from "./Reveal"
 import { profile } from "../data/profile"
-
-const meta = [
-  { label: "Full name", value: profile.fullName },
-  { label: "Date of birth", value: profile.dateOfBirth },
-  { label: "Location", value: profile.location },
-  { label: "Field", value: "AI, Python & web engineering · graphic design" },
-]
+import { education, recognition, toolbox } from "../data/resume"
 
 export default function About() {
   return (
-    <Section id="about" title="About">
-      <div className="grid gap-10 lg:grid-cols-[1.5fr_1fr] lg:gap-16">
-        <Reveal>
-          <p className="text-lead text-foreground-muted">{profile.intro}</p>
-        </Reveal>
+    <section id="about" className="inverted" aria-labelledby="about-title">
+      <Reveal className="wrap section split">
+        <div className="split-main">
+          <div className="beam" aria-hidden="true">
+            <span />
+            <span />
+          </div>
+          <h2 id="about-title">About</h2>
+          <p className="greeting">{profile.greeting}</p>
+          <p className="muted">{profile.about}</p>
+          <p className="motto">{profile.motto}</p>
+        </div>
 
-        <Reveal delay={0.1}>
-          <dl className="divide-y divide-border border-y border-border">
-            {meta.map(item => (
-              <div key={item.label} className="flex justify-between gap-4 py-4">
-                <dt className="font-mono text-xs tracking-wide text-foreground-muted uppercase">
-                  {item.label}
-                </dt>
-                <dd className="text-right text-sm text-foreground">{item.value}</dd>
+        <div className="split-side">
+          <div className="panel">
+            <h3>Education</h3>
+            <ol className="list">
+              {education.map(item => (
+                <li key={item.period} className="list-row">
+                  <span className="list-key meta meta-accent">{item.period}</span>
+                  <span className="list-value">
+                    <strong>{item.title}</strong>
+                    <span className="small">{item.place}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
+
+          <div className="panel">
+            <h3>Recognition</h3>
+            <div className="list">
+              <div className="list-row">
+                <span className="list-value">
+                  {recognition.title}
+                  <br />
+                  <span className="small">{recognition.detail}</span>
+                </span>
               </div>
-            ))}
-          </dl>
-        </Reveal>
-      </div>
-    </Section>
+            </div>
+          </div>
+
+          <div className="panel">
+            <h3>Toolbox</h3>
+            <dl className="list">
+              {toolbox.map(row => (
+                <div key={row.group} className="list-row">
+                  <dt className="list-key meta meta-accent">{row.group}</dt>
+                  <dd className="list-value">{row.items}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </div>
+      </Reveal>
+    </section>
   )
 }

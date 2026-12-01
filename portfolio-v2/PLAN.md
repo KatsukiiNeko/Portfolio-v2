@@ -10,8 +10,8 @@ Keep this true: a new session reads it first.
 - State: building
   <!-- one of: not started · planning · waiting for go · building · done -->
 - Branch: redesign/portfolio-v2
-- Last finished group: D Work
-- Next action: Group E Bottom (About.tsx, Contact.tsx)
+- Last finished group: E Bottom
+- Next action: Group F Finish (delete unused components, build, check:ui, acceptance list)
 - Blocked by: nothing
 
 ## 1. What I understand
@@ -44,12 +44,12 @@ Work top to bottom. After each group: tick the rows, update Status, add a log li
 | [x] | B Frame | `Reveal.tsx` | `y: 12`, `0.48s`, `[0.2, 0.7, 0.2, 1]`, reduced-motion static div | Sections reveal cleanly, static under reduced motion |
 | [x] | C Top | `Hero.tsx` | Reference copy, primary/ghost actions, `hero-figure` + lazy `HeroScene` + Libra caption | `#hero` renders scene/fallback, no `Reveal` |
 | [x] | C Top | `NowLearning.tsx` | New `.now` section mapping `learning` into `.now-grid` | Three learning items render under `#now-title` |
-| [x] | D Work | `SectionHeading.tsx` | New `.section-head` with `.beam`, `h2`, optional `.lead` | Shared by Work, Design, About/Contact? |
+| [x] | D Work | `SectionHeading.tsx` | New `.section-head` with `.beam`, `h2`, optional `.lead` | Shared by Work and Design |
 | [x] | D Work | `Work.tsx` | New `#work` with `features` (image or typographic tile, odd `.feature-reverse`) and `moreProjects` | Both features + 3 rows match reference |
 | [x] | D Work | `Design.tsx` | New `#design.ruled` with `.design-banners`, `.design-poster`, `designNote`, modal trigger state | Clicking any piece opens `ProjectModal` |
 | [x] | D Work | `ProjectModal.tsx` | Restyle to `.scrim` > `.dialog` for `DesignPiece`, uncropped image, remove live/code links | Focus trap, Escape, focus return work |
-| [ ] | E Bottom | `About.tsx` | `#about.inverted` `.split` with `profile`, `education`, `recognition`, `toolbox` | Panels match reference markup & order |
-| [ ] | E Bottom | `Contact.tsx` | `.split` with `socials`, keep EmailJS `sendForm`, `.panel` sent state inside `.split-side`, `.form-error` | Sending disables button; sent swaps form only |
+| [x] | E Bottom | `About.tsx` | `#about.inverted` `.split` with `profile`, `education`, `recognition`, `toolbox` | Panels match reference markup & order |
+| [x] | E Bottom | `Contact.tsx` | `.split` with `socials`, keep EmailJS `sendForm`, `.panel` sent state inside `.split-side`, `.form-error` | Sending disables button; sent swaps form only |
 | [ ] | F Finish | delete unused components | Remove `Education`, `Expertise`, `Experience`, `EntryList`, `ProjectCard`, `Button`, `Section` | No unused imports remain |
 | [ ] | F Finish | build, `check:ui`, acceptance list | Run `npm run build`, `npm run check:ui`, greps, manual checks | Build 0, `45/45` checks, clean greps |
 
@@ -80,3 +80,4 @@ Newest last. One line each: what happened → what I did.
 - Group B: updated `App.tsx`, `Nav.tsx`, `Footer.tsx`, `Reveal.tsx` and updated `PLAN.md`.
 - Group C: updated `Hero.tsx`, added `NowLearning.tsx`, and updated `PLAN.md`.
 - Group D: added `SectionHeading.tsx`, `Work.tsx`, `Design.tsx`, updated `ProjectModal.tsx`, and updated `PLAN.md`.
+- Group E: updated `About.tsx`, `Contact.tsx`, and updated `PLAN.md`.
