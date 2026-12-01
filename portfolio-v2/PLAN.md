@@ -7,11 +7,11 @@ Write short fragments, no pasted code, about 120 lines in total. Replace every `
 
 Keep this true: a new session reads it first.
 
-- State: building
+- State: done
   <!-- one of: not started · planning · waiting for go · building · done -->
 - Branch: redesign/portfolio-v2
-- Last finished group: E Bottom
-- Next action: Group F Finish (delete unused components, build, check:ui, acceptance list)
+- Last finished group: F Finish
+- Next action: none
 - Blocked by: nothing
 
 ## 1. What I understand
@@ -50,8 +50,8 @@ Work top to bottom. After each group: tick the rows, update Status, add a log li
 | [x] | D Work | `ProjectModal.tsx` | Restyle to `.scrim` > `.dialog` for `DesignPiece`, uncropped image, remove live/code links | Focus trap, Escape, focus return work |
 | [x] | E Bottom | `About.tsx` | `#about.inverted` `.split` with `profile`, `education`, `recognition`, `toolbox` | Panels match reference markup & order |
 | [x] | E Bottom | `Contact.tsx` | `.split` with `socials`, keep EmailJS `sendForm`, `.panel` sent state inside `.split-side`, `.form-error` | Sending disables button; sent swaps form only |
-| [ ] | F Finish | delete unused components | Remove `Education`, `Expertise`, `Experience`, `EntryList`, `ProjectCard`, `Button`, `Section` | No unused imports remain |
-| [ ] | F Finish | build, `check:ui`, acceptance list | Run `npm run build`, `npm run check:ui`, greps, manual checks | Build 0, `45/45` checks, clean greps |
+| [x] | F Finish | delete unused components | Remove `Education`, `Expertise`, `Experience`, `EntryList`, `ProjectCard`, `Button`, `Section` | No unused imports remain |
+| [x] | F Finish | build, `check:ui`, acceptance list | Run `npm run build`, `npm run check:ui`, greps, manual checks | Build 0, `45/45` checks, clean greps |
 
 ## 4. Decisions and doubts
 
@@ -81,3 +81,4 @@ Newest last. One line each: what happened → what I did.
 - Group C: updated `Hero.tsx`, added `NowLearning.tsx`, and updated `PLAN.md`.
 - Group D: added `SectionHeading.tsx`, `Work.tsx`, `Design.tsx`, updated `ProjectModal.tsx`, and updated `PLAN.md`.
 - Group E: updated `About.tsx`, `Contact.tsx`, and updated `PLAN.md`.
+- Group F: deleted 7 unused components, ran `npm run build` (0 errors), `npm run check:ui` (`45/45` passed), acceptance greps/diff (clean), and set State to `done`.
