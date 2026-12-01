@@ -1,0 +1,17 @@
+@import "tailwindcss";
+@import "./styles/tokens.css";
+@import "./styles/site.css";
+
+/* Tailwind color utilities (text-foreground, bg-surface...) read the same tokens. */
+@theme inline {
+  --color-background: var(--c-background);
+  --color-surface: var(--c-surface);
+  --color-surface-elevated: var(--c-surface-elevated);
+  --color-foreground: var(--c-foreground);
+  --color-foreground-muted: var(--c-foreground-muted);
+  --color-border: var(--c-border);
+  --color-border-strong: var(--c-border-strong);
+  --color-accent: var(--c-accent);
+  --color-accent-text: var(--c-accent-text);
+  --color-accent-muted: var(--c-accent-muted);
+}
