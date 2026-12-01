@@ -7,11 +7,11 @@ Write short fragments, no pasted code, about 120 lines in total. Replace every `
 
 Keep this true: a new session reads it first.
 
-- State: waiting for go
+- State: building
   <!-- one of: not started · planning · waiting for go · building · done -->
 - Branch: redesign/portfolio-v2
-- Last finished group: none
-- Next action: wait for owner go, then run Group A copy
+- Last finished group: A Copy
+- Next action: Group B Frame (App.tsx, Nav.tsx, Footer.tsx, Reveal.tsx)
 - Blocked by: nothing
 
 ## 1. What I understand
@@ -37,7 +37,7 @@ Work top to bottom. After each group: tick the rows, update Status, add a log li
 
 | Done | Group | File | What changes | How I will know it works |
 | --- | --- | --- | --- | --- |
-| [ ] | A Copy | `portfolio-v2/files/` into repo | Copy finished data, styles, `index.html`, `HeroScene`, icons, images, `ui-check.mjs` | Files present at root/src/public/scripts |
+| [x] | A Copy | `portfolio-v2/files/` into repo | Copy finished data, styles, `index.html`, `HeroScene`, icons, images, `ui-check.mjs` | Files present at root/src/public/scripts |
 | [ ] | B Frame | `App.tsx` | Skip link (`#top`), `Nav`, `<main>`, 6 sections, `Footer`, `MotionConfig` | Imports match new components |
 | [ ] | B Frame | `Nav.tsx` | Work/Design/About/Contact links, `IntersectionObserver` `aria-current`, `kn-theme`, SVG icons, mobile menu | Theme persists; Escape/click closes menu |
 | [ ] | B Frame | `Footer.tsx` | Current year, `profile.displayName`, `siteSource`, `#top` | Matches reference `.footer` markup |
@@ -76,3 +76,4 @@ Work top to bottom. After each group: tick the rows, update Status, add a log li
 Newest last. One line each: what happened → what I did.
 
 - Branched `redesign/portfolio-v2` from `main`, read reference/data/components once, filled `PLAN.md` and set State to `waiting for go`.
+- Group A: copied `portfolio-v2/files/.` into repo root and updated `PLAN.md`.

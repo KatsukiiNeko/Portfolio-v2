@@ -1,0 +1,85 @@
+/* Single source of truth for color, type, space, shape and motion.
+   Brand pair: sage #8CA986 (acts) and sand #EADFCF (speaks).
+   Never set sage text on sand or sand text on sage (1.96:1). */
+
+:root,
+[data-theme="dark"],
+[data-theme="light"] .inverted {
+  --c-background: #121611;        /* page ground */
+  --c-surface: #1a2018;           /* inputs, strip, tiles, row hover */
+  --c-surface-elevated: #232a20;  /* dialog */
+  --c-foreground: #eadfcf;        /* primary text */
+  --c-foreground-muted: #b5ae9f;  /* secondary text, metadata */
+  --c-border: rgba(234, 223, 207, 0.14); /* decorative hairline */
+  --c-border-strong: #6f7c69;     /* inputs, ghost and icon buttons */
+  --c-accent: #8ca986;            /* primary button fill */
+  --c-accent-hover: #a4bd9f;
+  --c-accent-text: #8ca986;       /* links, meta, focus ring */
+  --c-accent-muted: rgba(140, 169, 134, 0.16); /* active nav, selection */
+  --c-on-accent: #121611;         /* text on sage */
+  --c-danger: #f0a08c;            /* form errors */
+}
+
+[data-theme="light"],
+[data-theme="dark"] .inverted {
+  --c-background: #eadfcf;
+  --c-surface: #f4ede2;
+  --c-surface-elevated: #e0d2bc;
+  --c-foreground: #1b2119;
+  --c-foreground-muted: #4a5244;
+  --c-border: rgba(27, 33, 25, 0.16);
+  --c-border-strong: #677060;
+  --c-accent: #8ca986;
+  --c-accent-hover: #9db897;
+  --c-accent-text: #3d5737;
+  --c-accent-muted: rgba(140, 169, 134, 0.28);
+  --c-on-accent: #121611;
+  --c-danger: #8f2f1c;
+}
+
+:root {
+  --c-scrim: rgba(10, 13, 9, 0.85);
+
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+
+  --text-h1: clamp(2.75rem, 1.4rem + 6vw, 6rem);
+  --text-h2: clamp(2rem, 1.4rem + 2.4vw, 3.25rem);
+  --text-h3: clamp(1.375rem, 1.2rem + 0.8vw, 2rem);
+  --text-h4: 1.125rem;
+  --text-h5: 1rem;
+  --text-h6: 0.875rem;
+  --text-lead: clamp(1.0625rem, 1rem + 0.3vw, 1.25rem);
+  --text-body: 1rem;
+  --text-small: 0.875rem;
+  --text-meta: 0.8125rem;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --space-9: 96px;
+  --space-10: 128px;
+
+  --container: 1080px;
+  --gutter: clamp(20px, 4vw, 48px);
+  --section-y: clamp(64px, 9vw, 128px);
+  --header-h: 72px;
+  --control-h: 48px;
+  --target: 44px;
+
+  --radius-tag: 6px;
+  --radius-control: 10px;
+  --radius-card: 16px;
+  --line: 1px;
+
+  --dur-hover: 160ms;
+  --dur-panel: 240ms;
+  --dur-reveal: 480ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}

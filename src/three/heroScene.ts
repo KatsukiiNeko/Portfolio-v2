@@ -73,16 +73,17 @@ for (const key of PRIMARY_ORDER) {
 const CONFIG = {
   seed: 20251008,
 
-  figScale: 1.6, 
+  figScale: 1.6,
+  hostFill: 0.78, // share of the host box the figure spans
   camera: { fov: 38, near: 0.1, far: 60 },
 
   palette: {
-    starWhite: "#f4f6ff",
-    violet: "#814de5",
-    violetLight: "#a47ef0",
-    violetDeep: "#6e30e3",
-    highlight: "#efe8ff",
-    dustGrey: "#9aa0b8",
+    starWhite: "#f7f2e9",
+    violet: "#8ca986",
+    violetLight: "#a4bd9f",
+    violetDeep: "#6f8f69",
+    highlight: "#f4ede2",
+    dustGrey: "#a9a595",
   },
 
   sweep: { baseSize: 46, fieldSize: 16 },
@@ -122,9 +123,9 @@ const CONFIG = {
   reveal: { starsSec: 1.4, linesSec: 1.0, fieldDelay: 1.6, fieldSec: 1.0 },
 
   tiers: {
-    desktop: { dprCap: 1.75, field: 520, spikes: true, haze: true, fill: 0.5, decor: 14, sizeMul: 1 },
-    tablet: { dprCap: 1.5, field: 300, spikes: true, haze: true, fill: 0.55, decor: 9, sizeMul: 1 },
-    mobile: { dprCap: 1.25, field: 170, spikes: false, haze: false, fill: 0.35, decor: 5, sizeMul: 1.14 },
+    desktop: { dprCap: 1.75, field: 520, spikes: true, haze: true, decor: 14, sizeMul: 1 },
+    tablet: { dprCap: 1.5, field: 300, spikes: true, haze: true, decor: 9, sizeMul: 1 },
+    mobile: { dprCap: 1.25, field: 170, spikes: false, haze: false, decor: 5, sizeMul: 1.14 },
   },
 
   quality: { warmupFrames: 20, sampleFrames: 60, frameMs: 22, dprStep: 0.25, recheckMs: 2000 },
@@ -279,6 +280,13 @@ void main() {
   #include <colorspace_fragment>
 
   gl_FragColor.a = clamp(max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b)), 0.0, 1.0);
+
+  // Light theme: a dark ink cannot double as its own alpha, so intensity sets coverage.
+  if (uMode > 0.5) {
+    float lum = core * (1.3 + 1.9 * vFlux) + glow * (0.07 + 0.15 * vFlux) + spikes * (0.08 + 0.10 * vFlux);
+    float cover = 1.0 - exp(-lum * vI * uExposure);
+    gl_FragColor = vec4(linearToOutputTexel(vec4(uInk, 1.0)).rgb * cover, cover);
+  }
 }
 `
 
@@ -320,6 +328,7 @@ void main() {
 `
 
 const LINE_FRAG =  `
+uniform float uMode;
 uniform vec3 uLine;
 uniform vec3 uHighlight;
 uniform float uLineAlpha;
@@ -362,6 +371,11 @@ void main() {
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
   gl_FragColor.a = clamp(max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b)), 0.0, 1.0);
+
+  if (uMode > 0.5) {
+    float cover = clamp(a * 1.2 + (head * 0.5 + pulse * 0.5) * across, 0.0, 1.0);
+    gl_FragColor = vec4(linearToOutputTexel(vec4(uLine, 1.0)).rgb * cover, cover);
+  }
 }
 `
 
@@ -582,7 +596,7 @@ function buildField(count: number, camZ: number, aspect: number): FieldBuild {
   const flux = new Float32Array(total)
   const base = new THREE.Color(CONFIG.palette.starWhite)
   const warm = new THREE.Color("#ffe9cf")
-  const cool = new THREE.Color("#dfe8ff")
+  const cool = new THREE.Color("#e4eedf")
   const grey = new THREE.Color(CONFIG.palette.dustGrey)
   const c = new THREE.Color()
 
@@ -646,7 +660,12 @@ export function initHeroThree(host: HTMLElement): HeroThree | null {
 
   const heroEl = (host.closest("#hero") as HTMLElement | null) ?? host
   const fovHalfRad = THREE.MathUtils.degToRad(CONFIG.camera.fov / 2)
-  let baseCamZ = FIG_SCALE / Math.tan(fovHalfRad) / tier.fill
+  // Frame the figure to the host box, whatever the height of the hero around it.
+  const fitCamZ = () => {
+    const box = Math.max(1, Math.min(host.clientWidth, host.clientHeight))
+    return (FIG_SCALE * Math.max(1, heroEl.clientHeight)) / (CONFIG.hostFill * box * Math.tan(fovHalfRad))
+  }
+  let baseCamZ = fitCamZ()
 
   let renderer: THREE.WebGLRenderer
   try {
@@ -759,7 +778,7 @@ export function initHeroThree(host: HTMLElement): HeroThree | null {
       uHalo: { value: halo },
       uExposure: { value: CONFIG.lighting.exposure },
       uMode: { value: 0 },
-      uInk: { value: new THREE.Color("#33245c") },
+      uInk: { value: new THREE.Color("#1f2b1c") },
       uLightPos: { value: uLightPos },
       uLightFlux: { value: uLightFlux },
     },
@@ -825,6 +844,7 @@ export function initHeroThree(host: HTMLElement): HeroThree | null {
       uHalfPx: { value: CONFIG.lines.widthPx },
       uFeatherPx: { value: CONFIG.lines.featherPx },
       uTrace: { value: 0 },
+      uMode: { value: 0 },
       uLine: { value: lineColor },
       uHighlight: { value: highlight },
       uLineAlpha: { value: CONFIG.lines.alpha },
@@ -967,13 +987,14 @@ export function initHeroThree(host: HTMLElement): HeroThree | null {
   const geometries = [starGeo, decorGeoStatic, decorGeoDrift, lineGeo, fieldGeo, ...auraGeos]
   if (hazeMat) materials.push(hazeMat)
 
-  const accentInk = new THREE.Color("#6a3bd4")
+  const accentInk = new THREE.Color("#3d5737")
   const isLight = () => document.documentElement.getAttribute("data-theme") === "light"
 
   const applyTheme = () => {
     const light = isLight()
     starMat.uniforms.uMode.value = light ? 1 : 0
     fieldMat.uniforms.uTintMul.value.setScalar(light ? 0.6 : 1)
+    lineMat.uniforms.uMode.value = light ? 1 : 0
     lineMat.uniforms.uLine.value = light ? accentInk : lineColor
     lineMat.uniforms.uHighlight.value = light ? accentInk : highlight
     const dst = light ? THREE.OneMinusSrcAlphaFactor : THREE.OneFactor
@@ -1012,7 +1033,7 @@ export function initHeroThree(host: HTMLElement): HeroThree | null {
     fieldMat.uniforms.uPixelRatio.value = dprState.value
     starMat.uniforms.uAspect.value = aspect
 
-    baseCamZ = FIG_SCALE / Math.tan(fovHalfRad) / tier.fill
+    baseCamZ = fitCamZ()
     camera.position.z = baseCamZ
     starMat.uniforms.uRefDist.value = baseCamZ
     fieldMat.uniforms.uRefDist.value = baseCamZ

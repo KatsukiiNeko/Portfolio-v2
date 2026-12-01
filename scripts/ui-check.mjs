@@ -5,7 +5,7 @@ import { setTimeout as sleep } from "node:timers/promises"
 
 const PORT = 4173
 const BASE = `http://localhost:${PORT}/`
-const WIDTHS = [375, 390, 768, 1024, 1280, 1440]
+const WIDTHS = [360, 375, 390, 768, 1024, 1280, 1440]
 
 const server = spawn("npm", ["run", "preview"], {
   stdio: "ignore",
@@ -50,7 +50,7 @@ try {
       m.overflow <= 1,
       `overflow=${m.overflow}`,
     )
-    check(`@${width} 7 section headings`, m.h2 === 7, `h2=${m.h2}`)
+    check(`@${width} 5 section headings`, m.h2 === 5, `h2=${m.h2}`)
     check(`@${width} nav stays one line`, m.header <= 80, `h=${m.header}px`)
     check(`@${width} console clean`, errors.length === 0, errors.join(" | "))
     await page.close()
@@ -61,23 +61,20 @@ try {
     const bad = []
     page.on("response", r => r.status() >= 400 && bad.push(`${r.status()} ${r.url()}`))
     await page.goto(BASE, { waitUntil: "networkidle" })
-    await page.evaluate(async () => {
-      scrollTo({ top: document.body.scrollHeight, behavior: "instant" })
-      await new Promise(r => setTimeout(r, 500)) 
-    })
+    await page.evaluate(() =>
+      Promise.all(
+        [...document.images].map(i => {
+          i.loading = "eager"
+          return i.decode().catch(() => {})
+        }),
+      ),
+    )
 
     const imgs = await page.evaluate(() =>
       [...document.images].map(i => ({ ok: i.complete && i.naturalWidth > 0, src: i.currentSrc })),
     )
     check("all images decode", imgs.every(i => i.ok), JSON.stringify(imgs.filter(i => !i.ok)))
     check("no 4xx/5xx responses", bad.length === 0, bad.join(", "))
-
-    const cols = await page.evaluate(
-      () =>
-        getComputedStyle(document.querySelector("#experience .grid")).gridTemplateColumns.split(" ")
-          .length,
-    )
-    check("project grid is 3-up at 1440", cols === 3, `cols=${cols}`)
 
     await page.click('button[aria-label="Switch to light theme"]')
     await page.waitForTimeout(300)
@@ -88,7 +85,7 @@ try {
     }))
     check(
       "theme toggle persists",
-      theme.attr === "light" && theme.stored === "light" && theme.bg === "rgb(245, 244, 248)",
+      theme.attr === "light" && theme.stored === "light" && theme.bg === "rgb(234, 223, 207)",
       JSON.stringify(theme),
     )
     await page.close()
@@ -110,21 +107,12 @@ try {
     check("modal traps focus", focused)
     check("modal closes on Escape", closed)
 
-    const total = await page.locator("article").count()
-    await page.locator('[aria-label="Filter projects"] button').nth(1).click()
-    await page.waitForTimeout(500)
-    const filtered = await page.locator("article").count()
-    check(
-      "category filter narrows the grid",
-      filtered >= 1 && filtered < total,
-      `${filtered}/${total} cards`,
-    )
     await page.close()
   }
 
   for (const [width, expectMenu] of [
-    [768, false],
-    [1024, true],
+    [390, false],
+    [768, true],
   ]) {
     const page = await browser.newPage({ viewport: { width, height: 900 } })
     await page.goto(BASE, { waitUntil: "networkidle" })
@@ -193,7 +181,7 @@ try {
       await page.waitForTimeout(300)
       const start = await page.evaluate(() => scrollY)
       const x = el.x + el.width / 2
-      const y = el.y + el.height / 2
+      const y = Math.min(el.y + el.height / 2, 800)
       await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] })
       for (let i = 1; i <= 8; i++) {
         await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - i * 25 }] })
@@ -204,7 +192,7 @@ try {
       return Math.abs((await page.evaluate(() => scrollY)) - start)
     }
     const control = await swipe(await page.locator("#hero h1").boundingBox())
-    const overCanvas = await swipe(await page.locator("canvas").boundingBox())
+    const overCanvas = await swipe(await page.locator(".hero-scene").boundingBox())
     check(
       "phone: swipe over canvas scrolls the page",
       control >= 40 && overCanvas >= control * 0.6,
