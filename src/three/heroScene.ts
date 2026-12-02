@@ -2,6 +2,10 @@ import * as THREE from "three"
 
 export type HeroThree = { destroy: () => void }
 
+/** A linked star: a real button laid over the canvas that calls `onSelect(id)` when pressed. */
+export type HeroStarLink = { star: PrimaryKey; id: string; label: string }
+export type HeroOptions = { links?: readonly HeroStarLink[]; onSelect?: (id: string) => void }
+
 type Tier = "desktop" | "tablet" | "mobile"
 type Rng = () => number
 
@@ -11,19 +15,21 @@ type PrimaryStarDef = {
   desig: string
   mag: number
   bv: number
+  ly: number
   v: readonly [number, number, number]
 }
 
 // J2000 unit vectors on the celestial sphere (Hipparcos / HYG v4.1). Astronomical data — do not adjust.
+// ly: distance in light-years (HYG v4.1 `dist` in parsecs x 3.26156, rounded). Used only by the depth view.
 const PRIMARY_LIBRA_STARS = {
-  theta: { hip: 77853, name: "", desig: "θ Lib", mag: 4.13, bv: 1.003, v: [-0.501005, -0.28785, 0.816172] },
-  gamma: { hip: 76333, name: "Zubenelhakrabi", desig: "γ Lib", mag: 3.91, bv: 1.007, v: [-0.569927, -0.255269, 0.781038] },
-  beta: { hip: 74785, name: "Zubeneschamali", desig: "β Lib", mag: 2.61, bv: -0.071, v: [-0.644004, -0.163032, 0.747449] },
-  alpha2: { hip: 72622, name: "Zubenelgenubi", desig: "α² Lib", mag: 2.75, bv: 0.147, v: [-0.706074, -0.276338, 0.651995] },
-  sigma: { hip: 73714, name: "Brachium", desig: "σ Lib", mag: 3.25, bv: 1.674, v: [-0.627922, -0.427073, 0.650632] },
+  theta: { hip: 77853, name: "", desig: "θ Lib", mag: 4.13, bv: 1.003, ly: 169, v: [-0.501005, -0.28785, 0.816172] },
+  gamma: { hip: 76333, name: "Zubenelhakrabi", desig: "γ Lib", mag: 3.91, bv: 1.007, ly: 163, v: [-0.569927, -0.255269, 0.781038] },
+  beta: { hip: 74785, name: "Zubeneschamali", desig: "β Lib", mag: 2.61, bv: -0.071, ly: 185, v: [-0.644004, -0.163032, 0.747449] },
+  alpha2: { hip: 72622, name: "Zubenelgenubi", desig: "α² Lib", mag: 2.75, bv: 0.147, ly: 76, v: [-0.706074, -0.276338, 0.651995] },
+  sigma: { hip: 73714, name: "Brachium", desig: "σ Lib", mag: 3.25, bv: 1.674, ly: 288, v: [-0.627922, -0.427073, 0.650632] },
 } satisfies Record<string, PrimaryStarDef>
 
-type PrimaryKey = keyof typeof PRIMARY_LIBRA_STARS
+export type PrimaryKey = keyof typeof PRIMARY_LIBRA_STARS
 
 const PRIMARY_ORDER = ["theta", "gamma", "beta", "alpha2", "sigma"] as const
 
@@ -104,6 +110,11 @@ const CONFIG = {
     deadzonePx: 4,
   },
 
+  // Depth view: turning the figure slides each star to its real distance (span = total depth, scene units).
+  depth: { span: 3.0, startDeg: 6, fullDeg: 30, ease: 3.2, sideYawDeg: 54, sidePitchDeg: 9 },
+
+  hot: { ease: 10 },
+
   parallax: { camera: 0.12, fieldFollow: 0.03, decorStaticFollow: 0.015, decorFollow: 0.06, damping: 3.0, radius: 0.22 },
 
   sway: { yawDeg: 2.2, pitchDeg: 1.4, periodsSec: [47, 71] },
@@ -133,6 +144,19 @@ const CONFIG = {
 
 const FIG_SCALE = CONFIG.figScale
 
+// Depth of each star from its real distance: the nearest in front of the figure's plane, the farthest behind.
+const DEPTH_Z = (() => {
+  const lys = PRIMARY_ORDER.map(k => PRIMARY_SCENE[k].ly)
+  const lo = Math.min(...lys)
+  const hi = Math.max(...lys)
+  const out = {} as Record<PrimaryKey, number>
+  for (const k of PRIMARY_ORDER) out[k] = (CONFIG.depth.span * ((lo + hi) / 2 - PRIMARY_SCENE[k].ly)) / (hi - lo)
+  return out
+})()
+
+// Where each star's label sits, chosen to stay clear of the figure's lines.
+const STAR_SIDE: Record<PrimaryKey, string> = { theta: "b", gamma: "tl", beta: "t", alpha2: "l", sigma: "b" }
+
 function mulberry32(seed: number): Rng {
   let a = seed >>> 0
   return () => {
@@ -154,28 +178,32 @@ function softClamp(v: number, limit: number): number {
   return Math.sign(v) * (knee + (limit - knee) * Math.tanh((a - knee) / (limit - knee)))
 }
 
-function bvToTemp(bv: number): number {
-  const b = Math.max(-0.33, Math.min(2, bv))
-  return 4600 * (1 / (0.92 * b + 1.7) + 1 / (0.92 * b + 0.62))
+const clampN = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v)
+const sstep = (a: number, b: number, x: number) => {
+  const t = clamp01((x - a) / (b - a))
+  return t * t * (3 - 2 * t)
 }
 
-function kelvinToSrgb(k: number, whiteLerp: number): THREE.Color {
-  const t = k / 100
-  let r: number
-  let g: number
-  let b: number
-  if (t <= 6.6) {
-    r = 1
-    g = Math.max(0, Math.min(1, 0.99 * Math.log(t * 10) - 0.63))
-    b = t <= 1.9 ? 0 : Math.max(0, Math.min(1, 1.385 * Math.log(t * 10 - 1) - 3.05))
-  } else {
-    r = Math.max(0, Math.min(1, 1.292 * Math.pow(t * 10 - 6, -0.1332)))
-    g = Math.max(0, Math.min(1, 1.129 * Math.pow(t * 10 - 6, -0.0755)))
-    b = 1
+// Star colours follow the real B-V colour index, mapped into the sage and sand palette:
+// hot stars sage-white, Sun-like stars sand-white, cool giants amber sand.
+const BV_STOPS: readonly (readonly [number, string])[] = [
+  [-0.2, "#c7dfc3"],
+  [0.15, "#e2ebd9"],
+  [0.6, "#f1ebdd"],
+  [1.0, "#e9d6b9"],
+  [1.7, "#d9a56f"],
+]
+const BV_COLORS = BV_STOPS.map(([, hex]) => new THREE.Color(hex))
+
+function bvToPalette(bv: number): THREE.Color {
+  const v = clampN(bv, BV_STOPS[0][0], BV_STOPS[BV_STOPS.length - 1][0])
+  for (let i = 1; i < BV_STOPS.length; i++) {
+    if (v <= BV_STOPS[i][0]) {
+      const t = (v - BV_STOPS[i - 1][0]) / (BV_STOPS[i][0] - BV_STOPS[i - 1][0])
+      return BV_COLORS[i - 1].clone().lerp(BV_COLORS[i], t)
+    }
   }
-  const c = new THREE.Color(r, g, b)
-  c.lerp(new THREE.Color(1, 1, 1), whiteLerp)
-  return c
+  return BV_COLORS[BV_COLORS.length - 1].clone()
 }
 
 const STAR_VERT =  `
@@ -183,6 +211,8 @@ attribute float aFlux;
 attribute float aSeed;
 attribute vec3 aTint;
 attribute float aSpike;
+attribute vec3 aDeep;
+attribute float aHot;
 
 uniform float uTime;
 uniform float uPixelRatio;
@@ -190,6 +220,7 @@ uniform float uSizeBase;
 uniform float uRefDist;
 uniform float uTwinkle;
 uniform float uReveal;
+uniform float uDepth;
 uniform vec2 uPointerNDC;
 uniform float uAspect;
 uniform float uPointerRadius;
@@ -207,8 +238,11 @@ varying float vFlux;
 float hash11(float n) { return fract(sin(n * 127.1) * 43758.5453); }
 
 void main() {
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vec3 pos = mix(position, aDeep, uDepth);
+  vec4 mv = modelViewMatrix * vec4(pos, 1.0);
   gl_Position = projectionMatrix * mv;
+  // Size follows the flat position, so a star keeps its apparent size while it slides in depth.
+  float sizeDist = -(modelViewMatrix * vec4(position, 1.0)).z;
 
   float st = (1.0 - clamp(aFlux, 0.0, 1.0)) * 0.5;
   float seq = clamp((uReveal - st) / 0.5, 0.0, 1.0);
@@ -233,16 +267,16 @@ void main() {
 
   float lightSum = 0.0;
   for (int i = 0; i < 6; i++) {
-    lightSum += uLightFlux[i] / (1.0 + pow(distance(position, uLightPos[i]), 2.0) / 0.81);
+    lightSum += uLightFlux[i] / (1.0 + pow(distance(pos, uLightPos[i]), 2.0) / 0.81);
   }
 
-  vI = (0.26 + 0.74 * pow(aFlux, 0.62)) * (1.0 + 0.30 * min(lightSum, 1.2)) * tw01 * seq * (1.0 + 0.35 * near);
+  vI = (0.26 + 0.74 * pow(aFlux, 0.62)) * (1.0 + 0.30 * min(lightSum, 1.2)) * tw01 * seq * (1.0 + 0.35 * near) * (1.0 + 0.9 * aHot);
   vTint = aTint;
-  vSpike = aSpike;
+  vSpike = max(aSpike, aHot * 0.7);
   vFlux = clamp(aFlux, 0.0, 1.0);
 
-  float size = uSizeBase * (0.34 + 0.66 * pow(aFlux, 0.42)) * (1.0 + 0.10 * (tw01 - 1.0) + 0.15 * near);
-  gl_PointSize = clamp(size * uPixelRatio * (uRefDist / -mv.z), 2.0, uMaxPoint);
+  float size = uSizeBase * (0.34 + 0.66 * pow(aFlux, 0.42)) * (1.0 + 0.10 * (tw01 - 1.0) + 0.15 * near) * (1.0 + 0.3 * aHot);
+  gl_PointSize = clamp(size * uPixelRatio * (uRefDist / sizeDist), 2.0, uMaxPoint);
 }
 `
 
@@ -298,11 +332,14 @@ attribute float aFade;
 attribute float aSeg;
 attribute float aDelay;
 attribute float aDur;
+attribute vec3 aDeepPos;
+attribute vec3 aDeepOther;
 
 uniform vec2 uResolution;
 uniform float uHalfPx;
 uniform float uFeatherPx;
 uniform float uTrace;
+uniform float uDepth;
 
 varying vec3 vLocal;
 varying float vAlong;
@@ -312,13 +349,15 @@ varying float vSeg;
 varying float vProg;
 
 void main() {
-  vec4 c0 = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  vec4 c1 = projectionMatrix * modelViewMatrix * vec4(aOther, 1.0);
+  vec3 p0 = mix(position, aDeepPos, uDepth);
+  vec3 p1 = mix(aOther, aDeepOther, uDepth);
+  vec4 c0 = projectionMatrix * modelViewMatrix * vec4(p0, 1.0);
+  vec4 c1 = projectionMatrix * modelViewMatrix * vec4(p1, 1.0);
   vec2 dir = normalize((c1.xy / c1.w - c0.xy / c0.w) * uResolution);
   vec2 nrm = vec2(-dir.y, dir.x);
   gl_Position = c0;
   gl_Position.xy += nrm * aSide * ((uHalfPx + uFeatherPx) / uResolution) * c0.w;
-  vLocal = position;
+  vLocal = p0;
   vAlong = aAlong;
   vAcross = aSide;
   vFade = aFade;
@@ -484,7 +523,7 @@ function buildPrimary(spikesOn: boolean): StarBuild {
     positions[i * 3 + 2] = d.z
     flux[i] = magToFlux(d.mag)
     seeds[i] = rng()
-    const c = kelvinToSrgb(bvToTemp(d.bv), 0.42)
+    const c = bvToPalette(d.bv)
     tints[i * 3] = c.r
     tints[i * 3 + 1] = c.g
     tints[i * 3 + 2] = c.b
@@ -514,7 +553,7 @@ function buildDecor(count: number): StarBuild & { staticCount: number } {
     positions[i * 3 + 2] = -0.4 - rng() * 1.5
     flux[i] = Math.pow(rng(), 2.2) * 0.22
     seeds[i] = rng()
-    const c = kelvinToSrgb(bvToTemp(-0.1 + rng() * 1.4), 0.55)
+    const c = bvToPalette(-0.1 + rng() * 1.4)
     tints[i * 3] = c.r
     tints[i * 3 + 1] = c.g
     tints[i * 3 + 2] = c.b
@@ -534,7 +573,10 @@ type LineBuild = {
   durs: Float32Array
 }
 
-function buildLines(cfg: typeof CONFIG.lines): LineBuild {
+function buildLines(
+  cfg: typeof CONFIG.lines,
+  at: (k: PrimaryKey) => { x: number; y: number; z: number } = k => PRIMARY_SCENE[k],
+): LineBuild {
   const n = LIBRA_LINES.length
   const positions = new Float32Array(n * 4 * 3)
   const others = new Float32Array(n * 4 * 3)
@@ -547,8 +589,8 @@ function buildLines(cfg: typeof CONFIG.lines): LineBuild {
 
   for (let s = 0; s < n; s++) {
     const [aKey, bKey] = LIBRA_LINES[s]
-    const a = PRIMARY_SCENE[aKey]
-    const b = PRIMARY_SCENE[bKey]
+    const a = at(aKey)
+    const b = at(bKey)
     const dx = b.x - a.x
     const dy = b.y - a.y
     const dz = b.z - a.z
@@ -627,7 +669,7 @@ function buildField(count: number, camZ: number, aspect: number): FieldBuild {
     positions[i * 3 + 2] = e.z
     seeds[i] = rng()
     flux[i] = magToFlux(e.mag)
-    c.copy(kelvinToSrgb(bvToTemp(e.bv), 0.65)).lerp(grey, 0.35)
+    c.copy(bvToPalette(e.bv)).lerp(grey, 0.35)
     tints[i * 3] = c.r
     tints[i * 3 + 1] = c.g
     tints[i * 3 + 2] = c.b
@@ -647,7 +689,7 @@ function pickTier(): Tier {
 
 type DragState = "idle" | "dragging" | "inertia"
 
-export function initHeroThree(host: HTMLElement): HeroThree | null {
+export function initHeroThree(host: HTMLElement, opts: HeroOptions = {}): HeroThree | null {
   if (active) {
     if (active.host === host) return active
     active.destroy()
@@ -723,6 +765,10 @@ export function initHeroThree(host: HTMLElement): HeroThree | null {
   starGeo.setAttribute("aSeed", new THREE.BufferAttribute(stars.seeds, 1))
   starGeo.setAttribute("aTint", new THREE.BufferAttribute(stars.tints, 3))
   starGeo.setAttribute("aSpike", new THREE.BufferAttribute(stars.spikes, 1))
+  const deepAttr = new THREE.BufferAttribute(new Float32Array(stars.positions), 3)
+  const hotAttr = new THREE.BufferAttribute(new Float32Array(stars.count), 1)
+  starGeo.setAttribute("aDeep", deepAttr)
+  starGeo.setAttribute("aHot", hotAttr)
 
   const decor = buildDecor(tier.decor)
   const mkDecorGeo = (offset: number, n: number) => {
@@ -732,6 +778,8 @@ export function initHeroThree(host: HTMLElement): HeroThree | null {
     g.setAttribute("aSeed", new THREE.BufferAttribute(decor.seeds.slice(offset, offset + n), 1))
     g.setAttribute("aTint", new THREE.BufferAttribute(decor.tints.slice(offset * 3, (offset + n) * 3), 3))
     g.setAttribute("aSpike", new THREE.BufferAttribute(decor.spikes.slice(offset, offset + n), 1))
+    g.setAttribute("aDeep", new THREE.BufferAttribute(decor.positions.slice(offset * 3, (offset + n) * 3), 3))
+    g.setAttribute("aHot", new THREE.BufferAttribute(new Float32Array(n), 1))
     return g
   }
   const decorGeoStatic = mkDecorGeo(0, decor.staticCount)
@@ -771,6 +819,7 @@ export function initHeroThree(host: HTMLElement): HeroThree | null {
       uRefDist: { value: 6 },
       uTwinkle: { value: 1 },
       uReveal: { value: 0 },
+      uDepth: { value: 0 },
       uPointerNDC: { value: new THREE.Vector2(9, 9) },
       uAspect: { value: 1 },
       uPointerRadius: { value: CONFIG.parallax.radius },
@@ -805,6 +854,10 @@ export function initHeroThree(host: HTMLElement): HeroThree | null {
   lineGeo.setAttribute("aSeg", new THREE.BufferAttribute(lb.segs, 1))
   lineGeo.setAttribute("aDelay", new THREE.BufferAttribute(lb.delays, 1))
   lineGeo.setAttribute("aDur", new THREE.BufferAttribute(lb.durs, 1))
+  const lineDeepPos = new THREE.BufferAttribute(new Float32Array(lb.positions), 3)
+  const lineDeepOther = new THREE.BufferAttribute(new Float32Array(lb.others), 3)
+  lineGeo.setAttribute("aDeepPos", lineDeepPos)
+  lineGeo.setAttribute("aDeepOther", lineDeepOther)
   const idx: number[] = []
   for (let s = 0; s < LIBRA_LINES.length; s++) {
     const b = s * 4
@@ -828,6 +881,32 @@ export function initHeroThree(host: HTMLElement): HeroThree | null {
     uStarFlux.push(0)
   }
 
+  // Depth view. Each star slides along its line of sight from Earth (the camera) to a depth set by its real
+  // distance. The front view is therefore unchanged; only turning the figure shows the third dimension.
+  const flatV = PRIMARY_ORDER.map(k => new THREE.Vector3(PRIMARY_SCENE[k].x, PRIMARY_SCENE[k].y, PRIMARY_SCENE[k].z))
+  const deepV = flatV.map(v => v.clone())
+  const deepScene = {} as Record<PrimaryKey, { x: number; y: number; z: number }>
+  PRIMARY_ORDER.forEach((k, i) => {
+    deepScene[k] = deepV[i]
+  })
+  const earth = new THREE.Vector3()
+  const updateDeep = () => {
+    earth.set(-root.position.x, -root.position.y, baseCamZ)
+    PRIMARY_ORDER.forEach((k, i) => {
+      const f = flatV[i]
+      const z = DEPTH_Z[k]
+      const t = (earth.z - z) / Math.max(1e-3, earth.z - f.z)
+      deepV[i].set(earth.x + (f.x - earth.x) * t, earth.y + (f.y - earth.y) * t, z)
+      deepAttr.setXYZ(i, deepV[i].x, deepV[i].y, deepV[i].z)
+    })
+    deepAttr.needsUpdate = true
+    const lbDeep = buildLines(CONFIG.lines, k => deepScene[k])
+    ;(lineDeepPos.array as Float32Array).set(lbDeep.positions)
+    ;(lineDeepOther.array as Float32Array).set(lbDeep.others)
+    lineDeepPos.needsUpdate = true
+    lineDeepOther.needsUpdate = true
+  }
+
   const lineMat = new THREE.ShaderMaterial({
     vertexShader: LINE_VERT,
     fragmentShader: LINE_FRAG,
@@ -844,6 +923,7 @@ export function initHeroThree(host: HTMLElement): HeroThree | null {
       uHalfPx: { value: CONFIG.lines.widthPx },
       uFeatherPx: { value: CONFIG.lines.featherPx },
       uTrace: { value: 0 },
+      uDepth: { value: 0 },
       uMode: { value: 0 },
       uLine: { value: lineColor },
       uHighlight: { value: highlight },
@@ -983,6 +1063,63 @@ export function initHeroThree(host: HTMLElement): HeroThree | null {
   const pointerCur = { x: 9, y: 9 }
   const rect = { left: 0, top: 0, width: 1, height: 1 }
 
+  // Star buttons and the depth switch are real DOM laid over the canvas: keyboard reachable, 44px targets.
+  const links = opts.links ?? []
+  const overlay = document.createElement("div")
+  overlay.className = "star-links"
+  overlay.setAttribute("role", "group")
+  overlay.setAttribute("aria-label", "Libra stars, one for each project")
+  overlay.dataset.apart = "false"
+  overlay.style.opacity = "0"
+  const starBtns: { el: HTMLButtonElement; idx: number; id: string }[] = []
+  for (const link of links) {
+    const idx = PRIMARY_ORDER.indexOf(link.star)
+    if (idx < 0) continue
+    const def = PRIMARY_LIBRA_STARS[link.star]
+    const el = document.createElement("button")
+    el.type = "button"
+    el.className = "star-link"
+    el.dataset.side = STAR_SIDE[link.star]
+    el.setAttribute(
+      "aria-label",
+      `Go to ${link.label}. Star ${def.name || "θ Librae"}, ${def.ly} light-years from Earth.`,
+    )
+    const ring = document.createElement("span")
+    ring.className = "star-link-ring"
+    ring.setAttribute("aria-hidden", "true")
+    const text = document.createElement("span")
+    text.className = "star-link-text"
+    text.setAttribute("aria-hidden", "true")
+    const nameEl = document.createElement("span")
+    nameEl.className = "star-link-name"
+    nameEl.textContent = link.label
+    const distEl = document.createElement("span")
+    distEl.className = "star-link-dist"
+    distEl.textContent = `${def.ly} ly`
+    text.append(nameEl, distEl)
+    el.append(ring, text)
+    overlay.appendChild(el)
+    starBtns.push({ el, idx, id: link.id })
+  }
+  const depthBtn = document.createElement("button")
+  depthBtn.type = "button"
+  depthBtn.className = "star-depth"
+  depthBtn.textContent = "Real distances"
+  depthBtn.setAttribute("aria-pressed", "false")
+  if (starBtns.length) {
+    overlay.appendChild(depthBtn)
+    heroEl.appendChild(overlay)
+  }
+
+  const nStars = PRIMARY_ORDER.length
+  const hoverFlag = new Uint8Array(nStars)
+  const focusFlag = new Uint8Array(nStars)
+  const hotTarget = new Float32Array(nStars)
+  const hotCur = new Float32Array(nStars)
+  let hoverAny = false
+  let holdSide = false
+  let depthCur = 0
+
   const materials = [starMat, lineMat, fieldMat, ...auraMats]
   const geometries = [starGeo, decorGeoStatic, decorGeoDrift, lineGeo, fieldGeo, ...auraGeos]
   if (hazeMat) materials.push(hazeMat)
@@ -1014,6 +1151,12 @@ export function initHeroThree(host: HTMLElement): HeroThree | null {
     const ndcX = (((nr.left + nr.width / 2) - (hr.left + hr.width / 2)) / Math.max(1, hr.width)) * 2
     const ndcY = -((((nr.top + nr.height / 2) - (hr.top + hr.height / 2)) / Math.max(1, hr.height)) * 2)
     root.position.set((ndcX * visW) / 2, (ndcY * visH) / 2, 0)
+    overlay.style.setProperty("--host-x", `${nr.left - hr.left}px`)
+    overlay.style.setProperty("--host-y", `${nr.top - hr.top}px`)
+    overlay.style.setProperty("--host-w", `${nr.width}px`)
+    overlay.style.setProperty("--host-h", `${nr.height}px`)
+    overlay.dataset.compact = String(nr.height < 220)
+    updateDeep()
   }
 
   const applySize = () => {
@@ -1073,6 +1216,10 @@ export function initHeroThree(host: HTMLElement): HeroThree | null {
     if (reduced) return
     if (e.pointerType === "mouse" && e.button !== 0) return
     if (drag.id !== null) return
+    if (holdSide) {
+      holdSide = false
+      depthBtn.setAttribute("aria-pressed", "false")
+    }
     drag.id = e.pointerId
     drag.pointerDown = true
     drag.sx = e.clientX
@@ -1167,6 +1314,55 @@ export function initHeroThree(host: HTMLElement): HeroThree | null {
   const driftYawW = THREE.MathUtils.degToRad(drift.yawDeg)
   const driftPitchW = THREE.MathUtils.degToRad(drift.pitchDeg)
   const TWO_PI = Math.PI * 2
+  const depthStart = THREE.MathUtils.degToRad(CONFIG.depth.startDeg)
+  const depthFull = THREE.MathUtils.degToRad(CONFIG.depth.fullDeg)
+  const sideYaw = THREE.MathUtils.degToRad(CONFIG.depth.sideYawDeg)
+  const sidePitch = THREE.MathUtils.degToRad(CONFIG.depth.sidePitchDeg)
+
+  const refreshHot = (idx: number) => {
+    hotTarget[idx] = hoverFlag[idx] || focusFlag[idx] ? 1 : 0
+    hoverAny = hotTarget.some(v => v > 0)
+    if (reduced) step(0)
+  }
+
+  const setSide = (on: boolean) => {
+    if (reduced) return
+    holdSide = on
+    depthBtn.setAttribute("aria-pressed", String(on))
+    if (on) {
+      drag.state = "idle"
+      drag.vYaw = 0
+      drag.vPitch = 0
+      drag.idleFor = 0
+    } else {
+      drag.idleFor = CONFIG.drag.returnDelay + 1
+    }
+  }
+
+  const tmpV = new THREE.Vector3()
+  let lastReveal = -1
+  let lastApart = false
+  const updateOverlay = () => {
+    if (!starBtns.length) return
+    camera.updateMatrixWorld()
+    starPts.updateWorldMatrix(true, false)
+    for (const b of starBtns) {
+      tmpV.lerpVectors(flatV[b.idx], deepV[b.idx], depthCur).applyMatrix4(starPts.matrixWorld).project(camera)
+      const px = (tmpV.x * 0.5 + 0.5) * surfaceW
+      const py = (-tmpV.y * 0.5 + 0.5) * surfaceH
+      b.el.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`
+    }
+    const rv = reduced ? 1 : clamp01((time - 1.4) / 0.8)
+    if (rv !== lastReveal) {
+      overlay.style.opacity = String(rv)
+      lastReveal = rv
+    }
+    const apart = depthCur > 0.35
+    if (apart !== lastApart) {
+      overlay.dataset.apart = String(apart)
+      lastApart = apart
+    }
+  }
 
   const step = (dt: number) => {
     time += dt
@@ -1185,11 +1381,16 @@ export function initHeroThree(host: HTMLElement): HeroThree | null {
         drag.idleFor = 0
       }
     } else if (drag.state === "idle" && !drag.pointerDown) {
-      drag.idleFor += dt
-      if (c.returnToFront && drag.idleFor > c.returnDelay) {
-        const e = 1 - Math.exp(-c.returnRate * dt)
-        drag.rawYaw += (0 - drag.rawYaw) * e
-        drag.rawPitch += (0 - drag.rawPitch) * e
+      const e = 1 - Math.exp(-c.returnRate * dt)
+      if (holdSide) {
+        drag.rawYaw += (sideYaw - drag.rawYaw) * e
+        drag.rawPitch += (sidePitch - drag.rawPitch) * e
+      } else {
+        if (!hoverAny) drag.idleFor += dt
+        if (c.returnToFront && drag.idleFor > c.returnDelay) {
+          drag.rawYaw += (0 - drag.rawYaw) * e
+          drag.rawPitch += (0 - drag.rawPitch) * e
+        }
       }
     }
     drag.rawYaw = Math.max(-maxY * 1.6, Math.min(maxY * 1.6, drag.rawYaw))
@@ -1224,6 +1425,19 @@ export function initHeroThree(host: HTMLElement): HeroThree | null {
       pivot.rotation.y * CONFIG.parallax.decorFollow,
       0,
     )
+
+    // Depth follows how far the viewer has turned the figure; idle sway and drift stay flat.
+    const depthGoal = sstep(depthStart, depthFull, Math.hypot(drag.yaw, drag.pitch))
+    depthCur += (depthGoal - depthCur) * (dt > 0 ? 1 - Math.exp(-CONFIG.depth.ease * dt) : 1)
+    const hk = dt > 0 ? 1 - Math.exp(-CONFIG.hot.ease * dt) : 1
+    for (let i = 0; i < nStars; i++) {
+      hotCur[i] += (hotTarget[i] - hotCur[i]) * hk
+      hotAttr.setX(i, hotCur[i])
+    }
+    hotAttr.needsUpdate = true
+    starMat.uniforms.uDepth.value = depthCur
+    lineMat.uniforms.uDepth.value = depthCur
+    for (let i = 0; i < nStars; i++) uStarPos[i].lerpVectors(flatV[i], deepV[i], depthCur)
 
     const hasPointer = pointerTarget.x < 8 && !coarse && !reduced && dt > 0
     if (hasPointer) {
@@ -1267,6 +1481,7 @@ export function initHeroThree(host: HTMLElement): HeroThree | null {
     camera.position.y = hasPointer ? -pointerCur.y * CONFIG.parallax.camera : 0
     camera.position.z = baseCamZ + heroProgress * 1.4
     camera.lookAt(0, 0, 0)
+    updateOverlay()
 
     renderer.render(scene, camera)
   }
@@ -1352,7 +1567,10 @@ export function initHeroThree(host: HTMLElement): HeroThree | null {
   }
 
   const applyMotionMode = () => {
+    depthBtn.hidden = reduced
     if (reduced) {
+      holdSide = false
+      depthBtn.setAttribute("aria-pressed", "false")
       stopLoop()
       drag.state = "idle"
       drag.rawYaw = 0
@@ -1418,6 +1636,29 @@ export function initHeroThree(host: HTMLElement): HeroThree | null {
   heroEl.addEventListener("pointerleave", onPointerLeave)
   window.addEventListener("pointerup", onDragUp)
   window.addEventListener("pointercancel", onDragUp)
+  for (const b of starBtns) {
+    b.el.addEventListener("click", () => opts.onSelect?.(b.id))
+    b.el.addEventListener("pointerenter", () => {
+      hoverFlag[b.idx] = 1
+      refreshHot(b.idx)
+    })
+    b.el.addEventListener("pointerleave", () => {
+      hoverFlag[b.idx] = 0
+      refreshHot(b.idx)
+    })
+    b.el.addEventListener("focus", () => {
+      focusFlag[b.idx] = b.el.matches(":focus-visible") ? 1 : 0
+      refreshHot(b.idx)
+    })
+    b.el.addEventListener("blur", () => {
+      focusFlag[b.idx] = 0
+      refreshHot(b.idx)
+    })
+    // A drag that starts on a star still turns the figure.
+    b.el.addEventListener("pointerdown", onPointerDown)
+    b.el.addEventListener("pointermove", onDragMove)
+  }
+  depthBtn.addEventListener("click", () => setSide(!holdSide))
   canvas.addEventListener("webglcontextlost", onContextLost, false)
   canvas.addEventListener("webglcontextrestored", onContextRestored, false)
 
@@ -1453,6 +1694,7 @@ export function initHeroThree(host: HTMLElement): HeroThree | null {
     for (const m of materials) m.dispose()
     renderer.dispose()
     canvas.remove()
+    overlay.remove()
     heroEl.style.removeProperty("isolation")
   }
 
@@ -1463,6 +1705,7 @@ export function initHeroThree(host: HTMLElement): HeroThree | null {
 export const libraDebug = {
   stars: PRIMARY_LIBRA_STARS,
   lines: LIBRA_LINES,
+  depth: DEPTH_Z,
   assertShape() {
     const sep = (a: PrimaryKey, b: PrimaryKey) => {
       const A = PRIMARY_LIBRA_STARS[a].v

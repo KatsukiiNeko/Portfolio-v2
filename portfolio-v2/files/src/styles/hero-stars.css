@@ -1,0 +1,60 @@
+/* Star buttons and the "Real distances" switch laid over the 3D hero. heroScene.ts creates the elements;
+   the class names are not Tailwind utilities. */
+
+@layer components {
+  .star-links { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+
+  .star-link {
+    position: absolute; left: 0; top: 0; width: 44px; height: 44px; margin: -22px 0 0 -22px; padding: 0;
+    border: 0; border-radius: 50%; background: transparent; color: var(--c-foreground-muted);
+    pointer-events: auto; touch-action: pan-y; cursor: pointer; will-change: transform;
+  }
+  .star-link:hover, .star-link:focus-visible { color: var(--c-foreground); }
+  .star-link-ring {
+    position: absolute; inset: 7px; border: 1px solid var(--c-accent-text); border-radius: 50%;
+    opacity: 0; transform: scale(0.6); transition: opacity 0.2s, transform 0.2s;
+  }
+  .star-link:hover .star-link-ring, .star-link:focus-visible .star-link-ring { opacity: 1; transform: none; }
+
+  /* name and distance share one grid cell; which one shows depends on the view */
+  .star-link-text {
+    position: absolute; left: 50%; top: 50%; display: grid; white-space: nowrap;
+    font-family: var(--font-mono); font-size: var(--text-meta); line-height: 1.3;
+    text-shadow: 0 0 6px var(--c-background), 0 0 2px var(--c-background);
+  }
+  .star-link-name, .star-link-dist { grid-area: 1 / 1; transition: opacity 0.25s; }
+  .star-link-dist { opacity: 0; }
+  .star-links[data-apart="true"] .star-link-name { opacity: 0; }
+  .star-links[data-apart="true"] .star-link-dist { opacity: 1; }
+  .star-links[data-apart="true"] .star-link:hover .star-link-name,
+  .star-links[data-apart="true"] .star-link:focus-visible .star-link-name { opacity: 1; }
+  .star-links[data-apart="true"] .star-link:hover .star-link-dist,
+  .star-links[data-apart="true"] .star-link:focus-visible .star-link-dist { opacity: 0; }
+
+  /* label side, chosen per star to stay clear of the constellation lines */
+  .star-link[data-side="t"] .star-link-text { transform: translate(-50%, calc(-100% - 20px)); justify-items: center; }
+  .star-link[data-side="b"] .star-link-text { transform: translate(-50%, 20px); justify-items: center; }
+  .star-link[data-side="l"] .star-link-text { transform: translate(calc(-100% - 22px), -50%); justify-items: end; }
+  .star-link[data-side="tl"] .star-link-text { transform: translate(calc(-100% - 8px), calc(-100% - 14px)); justify-items: end; }
+
+  .star-depth {
+    /* beside the "Libra" caption under the figure, so no star or label ever lands on it */
+    position: absolute; left: calc(var(--host-x, 0px) + var(--host-w, 0px) / 2 + 36px); top: calc(var(--host-y, 0px) + var(--host-h, 0px) + 6px);
+    min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--c-border-strong); border-radius: 999px;
+    background: var(--c-background); color: var(--c-foreground-muted);
+    font-family: var(--font-mono); font-size: var(--text-meta); pointer-events: auto; touch-action: manipulation;
+  }
+  .star-depth:hover { color: var(--c-foreground); border-color: var(--c-accent-text); }
+  .star-depth[aria-pressed="true"] { color: var(--c-foreground); border-color: var(--c-accent-text); background: var(--c-accent-muted); }
+
+  /* a very small figure (short landscape) keeps the buttons but drops the labels and the switch */
+  .star-links[data-compact="true"] .star-link-text,
+  .star-links[data-compact="true"] .star-depth { display: none; }
+
+  /* the project a star points to, marked for a moment after the jump */
+  [data-project][data-flash] { outline: 2px solid var(--c-accent-text); outline-offset: 10px; border-radius: 12px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .star-link-ring, .star-link-name, .star-link-dist { transition: none; }
+  }
+}

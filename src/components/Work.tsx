@@ -16,7 +16,7 @@ export default function Work() {
 
         {features.map((feature, index) => (
           <Reveal key={feature.id}>
-            <article className={index % 2 === 1 ? "feature feature-reverse" : "feature"}>
+            <article data-project={feature.id} className={index % 2 === 1 ? "feature feature-reverse" : "feature"}>
               {feature.image ? (
                 <div className="feature-media">
                   <img
@@ -69,7 +69,7 @@ export default function Work() {
           <h3>More on GitHub</h3>
           <ul className="rows">
             {moreProjects.map(project => (
-              <li key={project.title}>
+              <li key={project.title} data-project={project.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}>
                 <a
                   className="row"
                   href={project.href}

@@ -46,6 +46,7 @@ logs/
 # =========================
 # BUILD OUTPUT
 # =========================
+.vite/
 dist/
 build/
 out/
@@ -62,6 +63,8 @@ models/
 # =========================
 # AI TOOLS / AGENTS
 # =========================
+.agents/
+skills-lock.json
 .openclaude/
 .claude/
 .opencode/

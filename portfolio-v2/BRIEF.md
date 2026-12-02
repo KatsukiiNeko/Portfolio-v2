@@ -2,13 +2,44 @@
 
 You are the builder. The design, copy, data, colors, styles, images and 3D scene are finished. Your job is to turn `reference.html` into React components in this repo and prove it works.
 
+**Order of work: plan, then build.** Your first deliverable is a filled-in `PLAN.md`, not code.
+
 ## Save quota
 
 - Everything you need is in this folder. Do not browse the web, search for assets or references, or redesign anything.
-- Read this file, `reference.html`, and the files you edit. Nothing else unless a check fails.
+- Read this file, `PLAN.md`, `reference.html`, the files in the plan reading list and the files you edit. Nothing else unless a check fails.
 - Do not open `heroScene.ts` (about 1,500 lines, finished) or `package-lock.json`. You do not need to read `site.css`: use the class names in `reference.html`.
 - Write all components first, then build once.
-- If the same problem survives two fix attempts, stop and report it.
+- If the same problem survives two fix attempts, log it in `PLAN.md`, then stop and report it.
+
+## Plan first
+
+`PLAN.md`, next to this file, is your blueprint and your notebook. It shows the owner what you are going to do and what you are thinking, and it lets a new session continue if your quota runs out.
+
+**Before the first code change:**
+
+1. Do the Git checks and create the branch (see Git). Set State to `planning`.
+2. Read, once each: `reference.html`, `files/src/data/*.ts` and `files/src/three/HeroScene.tsx` (all in this folder), then the repo's `src/App.tsx` and the existing components you will change. Note what you need so you do not reread them.
+3. Fill in sections 1–6 of `PLAN.md` in your own words. Do not copy this brief into it.
+4. Set State to `waiting for go` and commit.
+5. Tell the owner in five lines or fewer what you will do and what you need from them. Then **stop and wait**. If the owner's message already said "don't wait", set State to `building` and continue.
+
+**While building:**
+
+- Set State to `building` when you start. Follow the checklist order. After each group: tick the rows, update Status, add a log line, commit.
+- Write a decision or doubt in section 4 when it happens, not at the end.
+- If the code does not match the plan, update the plan first, then the code.
+- If the plan and this brief disagree, this brief wins.
+
+**Starting a new session:** read Status in `PLAN.md` before anything else.
+
+| State | Do this |
+| --- | --- |
+| `not started` | Begin at step 1 above. |
+| `planning` | Finish the plan. |
+| `waiting for go` | Build only if the owner's message says go (or "don't wait"). Otherwise summarise the plan and wait. |
+| `building` | Continue from "Next action". Do not replan or reread finished files. |
+| `done` | Report. Change nothing unless asked. |
 
 ## Who this site belongs to
 
@@ -41,19 +72,25 @@ You are the builder. The design, copy, data, colors, styles, images and 3D scene
 
 ## Git
 
+**First session** (State is `not started`):
+
 1. Before changing anything, run `git status` and `git branch -a`, and identify the default branch (expected: `main`).
 2. The only expected change is the untracked `docs/portfolio-v2/` folder (Git may show it as `docs/`), plus possibly the handoff zip, which you must not commit. If anything else is modified, staged or untracked: do not stash, delete, overwrite or stage it. Stop and report.
 3. From the default branch: `git switch -c redesign/portfolio-v2`. If that branch already exists, stop and report.
-4. Commit this folder and your work on that branch. Do not merge into `main`. Do not push or open a pull request unless the owner asks.
+
+**Later sessions** (any other State): work on `redesign/portfolio-v2` (switch to it if the tree is clean). Uncommitted changes are expected only in `PLAN.md`, in files of the checklist group in progress, and the untracked handoff zip. Anything else: do not touch it, stop and report.
+
+**Always:** commit this folder and your work on that branch. Stage files by path, never `git add -A`. A commit in the middle of the work may not build yet: that is fine. Do not merge into `main`. Do not push or open a pull request unless the owner asks.
 
 ## Steps
 
+0. Plan (see Plan first). Everything below starts only after that.
 1. Install existing packages if `node_modules` is missing (`npm ci`).
-2. Copy the finished files: `cp -R docs/portfolio-v2/files/. .`
-   Replaces `index.html`, `src/index.css`, `src/data/*.ts`, `src/three/HeroScene.tsx`, `src/three/heroScene.ts`, `scripts/ui-check.mjs`, the icons and the Libra images. Adds `src/styles/` and new images. The build fails until the components are updated: that is expected.
-3. Update the components (table below), then delete the unused ones.
-4. `npm run build`, then `npm run check:ui`.
-5. Walk through the acceptance list, commit, report.
+2. Group A. Copy the finished files: `cp -R docs/portfolio-v2/files/. .`
+   Replaces `index.html`, `src/index.css`, `src/data/*.ts`, `src/three/HeroScene.tsx`, `src/three/heroScene.ts`, `scripts/ui-check.mjs`, the icons and the Libra images. Adds `src/styles/` (including `hero-stars.css`), `scripts/hero-check.mjs` and new images. The build fails until the components are updated: that is expected.
+3. Groups B to E. Update the components (table below). Group F: delete the unused ones.
+4. `npm run build`, then `npm run check:ui` and `node scripts/hero-check.mjs`.
+5. Walk through the acceptance list, set State to `done`, commit, report.
 
 ## Components (paths relative to `src/`)
 
@@ -63,10 +100,10 @@ You are the builder. The design, copy, data, colors, styles, images and 3D scene
 | --- | --- | --- |
 | `App.tsx` | update | Skip link (`.skip-link`, `href="#top"`, "Skip to content"), `Nav`, `<main id="top">` with Hero, NowLearning, Work, Design, About, Contact, then `Footer`. Keep `MotionConfig reducedMotion="user"`. |
 | `components/Nav.tsx` | update | Links Work, Design, About, Contact in `<ul className="nav">`. Mark the section in view with `aria-current="true"` (IntersectionObserver). Theme: start from `document.documentElement.dataset.theme`, save to `localStorage` key `kn-theme` inside try/catch; button label "Switch to light theme" / "Switch to dark theme"; sun icon in dark, moon in light. Menu button: label "Toggle navigation menu", `aria-expanded`, `aria-controls="mobile-menu"`; menu closes on link click and Escape. Drop the old scrolled/backdrop state. |
-| `components/Hero.tsx` | update | Section keeps `id="hero"` (the 3D scene needs it). Keep `HeroScene` lazy. Figure code below. |
+| `components/Hero.tsx` | update | Section keeps `id="hero"` (the 3D scene needs it). Keep `HeroScene` lazy. Figure code below. The scene needs no other wiring: it draws into `#hero`, sizes itself to `.hero-scene`, follows `data-theme` on `<html>` and respects reduced motion. |
 | `components/NowLearning.tsx` | new | The `.now` band, from `learning`. |
 | `components/SectionHeading.tsx` | new | Beam, `h2`, optional intro line. |
-| `components/Work.tsx` | new | `features`, then `moreProjects`. A feature with `image` gets an `<img width="800" height="450" loading="lazy">`; without it, copy the typographic tile (its strings are only in the reference). Odd indexes add `feature-reverse`. |
+| `components/Work.tsx` | new | `features`, then `moreProjects`. A feature with `image` gets an `<img width="800" height="450" loading="lazy">`; without it, copy the typographic tile (its strings are only in the reference). Odd indexes add `feature-reverse`. Put `data-project` on each project's block: the feature `id` (`basalt`, `monochrome`) on its `<article>`, and on each `<li>` of `moreProjects` the title in lower case with every run of other characters turned into `-` (`flowr-tui`, `rpg-remaster`, `json-updater`). The Libra stars in the hero jump to these. |
 | `components/Design.tsx` | new | `designPieces`, `designNote`. `layout: "banner"` pieces go in `.design-banners`; the poster is `.design-poster`. Each image sits in a button labelled `` `Open details for ${title}` `` that opens the modal. |
 | `components/ProjectModal.tsx` | update | Takes a `DesignPiece`. Keep focus handling, Escape, scroll lock and the fade. Use `.scrim` > `.dialog` (`role="dialog"`, `aria-modal`, `aria-labelledby`, `tabIndex={-1}`). Uncropped image, `h3`, description, tools, Close (`btn btn-ghost`). Remove live/code links. |
 | `components/About.tsx` | update | `<section id="about" className="inverted">`. Data: `profile`, `education`, `recognition`, `toolbox`. |
@@ -99,6 +136,7 @@ Hero figure:
 
 - [ ] `npm run build` exits 0.
 - [ ] `npm run check:ui` ends with `45/45 checks passed` (the script passed against a test build of this pack).
+- [ ] `node scripts/hero-check.mjs` ends with `72/72 checks passed` (five Libra star buttons, the "Real distances" switch, a jump to each project).
 - [ ] `grep -rniIE '814de5|a47ef0|6a3bd4|6e30e3|33245c' src public index.html` prints nothing (old purple).
 - [ ] `grep -rnE 'fa-|font-awesome' src index.html` prints nothing.
 - [ ] `grep -rnE '#[0-9a-fA-F]{3,8}\b' src/components src/App.tsx` prints nothing.
@@ -107,10 +145,11 @@ Hero figure:
 - [ ] With reduced motion on, sections appear without moving.
 - [ ] The page shows no link that is missing from the data files or the reference.
 - [ ] `git diff main -- package.json package-lock.json vite.config.ts` is empty.
+- [ ] `PLAN.md` matches what you built: every row ticked or explained, no `…` left.
 
 ## If a check cannot run
 
-- Playwright browser missing: run `npx playwright install chromium` once. If that fails, report `check:ui` as **not run**.
+- Playwright browser missing: run `npx playwright install chromium` once. If that fails, report `check:ui` and `hero-check` as **not run**.
 - "console clean" fails only because fonts are blocked or the machine cannot create a WebGL context: report it. The scene already falls back to a static constellation.
 - Never edit `ui-check.mjs` to make a check pass.
 
@@ -126,4 +165,4 @@ Hero figure:
 
 ## Final report
 
-Branch and commit SHA · build and `check:ui` results · files added, changed and deleted · any deviation and why · what you could not verify · the open items above.
+Branch and commit SHA · build, `check:ui` and `hero-check` results · files added, changed and deleted · any deviation and why · what you could not verify · rows in `PLAN.md` marked "Sure? no" · the open items above.

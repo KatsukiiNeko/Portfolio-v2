@@ -1,5 +1,27 @@
 import { useEffect, useRef, useState } from "react"
-import { initHeroThree, type HeroThree } from "./heroScene"
+import { initHeroThree, type HeroStarLink, type HeroThree } from "./heroScene"
+
+// One Libra star per project, in page order. β is the brightest star, so it carries the flagship;
+// γ is the hub where three lines meet, so it carries the tool that feeds every project's data.
+// `id` must match the data-project attribute on that project's block in Work.tsx.
+const STAR_PROJECTS: HeroStarLink[] = [
+  { star: "beta", id: "basalt", label: "Basalt" },
+  { star: "alpha2", id: "monochrome", label: "Monochrome" },
+  { star: "sigma", id: "flowr-tui", label: "Flowr.TUI" },
+  { star: "theta", id: "rpg-remaster", label: "RPG Remaster" },
+  { star: "gamma", id: "json-updater", label: "JSON Updater" },
+]
+
+function goToProject(id: string) {
+  const el = document.querySelector<HTMLElement>(`[data-project="${id}"]`) ?? document.getElementById("work")
+  if (!el) return
+  // Follows the page's scroll-behavior, which is "auto" when motion is reduced.
+  el.scrollIntoView({ block: "center" })
+  if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1")
+  el.focus({ preventScroll: true })
+  el.setAttribute("data-flash", "")
+  window.setTimeout(() => el.removeAttribute("data-flash"), 1600)
+}
 
 export default function HeroScene() {
   const host = useRef<HTMLDivElement>(null)
@@ -11,7 +33,7 @@ export default function HeroScene() {
 
     let instance: HeroThree | null = null
     try {
-      instance = initHeroThree(el)
+      instance = initHeroThree(el, { links: STAR_PROJECTS, onSelect: goToProject })
     } catch {
       instance = null
     }
