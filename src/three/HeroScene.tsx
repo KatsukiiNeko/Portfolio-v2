@@ -43,7 +43,10 @@ export default function HeroScene() {
       return
     }
 
-    return () => instance?.destroy()
+    return () => {
+      instance?.destroy()
+      instance = null
+    }
   }, [])
 
   if (failed) return <Constellation />
@@ -51,11 +54,17 @@ export default function HeroScene() {
   return <div ref={host} aria-hidden="true" className="hero-scene" />
 }
 
-/** Static Libra constellation, shown when WebGL is unavailable. */
+/** Static Libra constellation fallback, shown when WebGL is unavailable or fails to initialize. */
 function Constellation() {
   return (
     <div className="hero-scene">
       <svg className="constellation" viewBox="690 130 430 490" role="img" aria-label="Libra constellation">
+        <g fill="none" stroke="var(--c-accent-text)" opacity="0.24">
+          <circle cx="905" cy="340" r="175" strokeDasharray="3 5" strokeWidth="1" />
+          <circle cx="926" cy="180" r="34" strokeWidth="0.9" />
+          <circle cx="1054" cy="318" r="30" strokeWidth="0.9" />
+          <circle cx="835" cy="291" r="24" strokeWidth="0.9" />
+        </g>
         <path
           d="M746 333 L835 291 L926 180 L1054 318 L985 505 L835 291"
           fill="none"

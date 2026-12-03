@@ -76,25 +76,49 @@ for (const key of PRIMARY_ORDER) {
   PRIMARY_SCENE[key] = { ...PRIMARY_LIBRA_STARS[key], ...projectLib(PRIMARY_LIBRA_STARS[key].v) }
 }
 
-const CONFIG = {
+export const CONFIG = {
   seed: 20251008,
 
   figScale: 1.6,
-  hostFill: 0.78, // share of the host box the figure spans
+  hostFill: 0.76,
   camera: { fov: 38, near: 0.1, far: 60 },
 
   palette: {
-    starWhite: "#f7f2e9",
-    violet: "#8ca986",
-    violetLight: "#a4bd9f",
-    violetDeep: "#6f8f69",
-    highlight: "#f4ede2",
+    sage: "#8ca986",
+    sageBright: "#b4ccb0",
+    sageInk: "#2b4027",
+    sand: "#eadfcf",
+    sandWarm: "#f7f1e6",
+    sandInk: "#6d5b45",
+    starInk: "#1d2a1b",
     dustGrey: "#a9a595",
   },
 
-  sweep: { baseSize: 46, fieldSize: 16 },
+  astrolabe: {
+    planeSize: 6.8,
+    contourFreq: 4.9,
+    contourDrift: 0.055,
+    ringInner: 2.04,
+    ringOuter: 2.18,
+    darkOpacity: 0.92,
+    lightOpacity: 0.88,
+  },
 
-  twinkle: { ampBright: 0.06, ampDim: 0.16, burstAmp: 0.3 },
+  sim: {
+    bootDelayMs: 50,
+    fadeInSec: 1.25,
+    gravity: 0.34,
+    swirl: 0.56,
+    damping: 0.42,
+    pointerForce: 0.65,
+    streakScale: 0.14,
+  },
+
+  stars: {
+    baseSize: 52,
+    fieldSize: 13,
+    exposure: 1.18,
+  },
 
   drag: {
     sensitivity: 1.0,
@@ -111,35 +135,27 @@ const CONFIG = {
   },
 
   // Depth view: turning the figure slides each star to its real distance (span = total depth, scene units).
-  depth: { span: 3.0, startDeg: 6, fullDeg: 30, ease: 3.2, sideYawDeg: 54, sidePitchDeg: 9 },
+  depth: { span: 3.1, startDeg: 6, fullDeg: 30, ease: 3.4, sideYawDeg: 54, sidePitchDeg: 9 },
 
   hot: { ease: 10 },
+  themeEase: 6.5,
 
-  parallax: { camera: 0.12, fieldFollow: 0.03, decorStaticFollow: 0.015, decorFollow: 0.06, damping: 3.0, radius: 0.22 },
+  parallax: { camera: 0.11, fieldFollow: 0.03, damping: 3.2, radius: 0.24 },
 
-  sway: { yawDeg: 2.2, pitchDeg: 1.4, periodsSec: [47, 71] },
+  sway: { yawDeg: 2.0, pitchDeg: 1.2, periodsSec: [47, 71] },
+  drift: { yawDeg: 12, pitchDeg: 4.5, periodsSec: [40, 53] },
 
-  drift: { yawDeg: 14, pitchDeg: 5, periodsSec: [40, 53] },
-
-  aura: { alpha: 0.05, periodSec: 26 },
-
-  lighting: { exposure: 1.15, haloR0: 0.9, hazeAlpha: 0.006 },
-
-  lines: { widthPx: 1.4, featherPx: 0.8, gap: 0.05, alpha: 0.55, traceDur: 1.0, traceStagger: 0.16 },
-
-  pulse: { enabled: true, periodSec: 8.0 },
-
-  haze: { periodSec: 20, wob: 0.1 },
-
-  reveal: { starsSec: 1.4, linesSec: 1.0, fieldDelay: 1.6, fieldSec: 1.0 },
+  lines: { widthPx: 1.35, featherPx: 0.85, gap: 0.06, alpha: 0.62, traceDur: 0.95, traceStagger: 0.14 },
+  pulse: { enabled: true, periodSec: 7.5 },
+  reveal: { starsSec: 1.2, linesSec: 0.95, astroSec: 1.5, fieldDelay: 0.9, fieldSec: 1.0 },
 
   tiers: {
-    desktop: { dprCap: 1.75, field: 520, spikes: true, haze: true, decor: 14, sizeMul: 1 },
-    tablet: { dprCap: 1.5, field: 300, spikes: true, haze: true, decor: 9, sizeMul: 1 },
-    mobile: { dprCap: 1.25, field: 170, spikes: false, haze: false, decor: 5, sizeMul: 1.14 },
+    desktop: { dprCap: 1.75, simSize: 64, field: 260, spikes: true, sizeMul: 1.0 },
+    tablet: { dprCap: 1.5, simSize: 48, field: 160, spikes: true, sizeMul: 1.04 },
+    mobile: { dprCap: 1.25, simSize: 32, field: 96, spikes: false, sizeMul: 1.14 },
   },
 
-  quality: { warmupFrames: 20, sampleFrames: 60, frameMs: 22, dprStep: 0.25, recheckMs: 2000 },
+  quality: { warmupFrames: 24, sampleFrames: 55, highFrameMs: 22, lowFrameMs: 11, dprStep: 0.25, recheckMs: 2000 },
 }
 
 const FIG_SCALE = CONFIG.figScale
@@ -170,18 +186,17 @@ function mulberry32(seed: number): Rng {
 const MAG_REF = 2.61
 const magToFlux = (mag: number) => Math.pow(10, -0.4 * (mag - MAG_REF))
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v)
+const clampN = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v)
+const sstep = (a: number, b: number, x: number) => {
+  const t = clamp01((x - a) / (b - a))
+  return t * t * (3 - 2 * t)
+}
 
 function softClamp(v: number, limit: number): number {
   const a = Math.abs(v)
   const knee = limit * 0.7
   if (a <= knee) return v
   return Math.sign(v) * (knee + (limit - knee) * Math.tanh((a - knee) / (limit - knee)))
-}
-
-const clampN = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v)
-const sstep = (a: number, b: number, x: number) => {
-  const t = clamp01((x - a) / (b - a))
-  return t * t * (3 - 2 * t)
 }
 
 // Star colours follow the real B-V colour index, mapped into the sage and sand palette:
@@ -206,7 +221,490 @@ function bvToPalette(bv: number): THREE.Color {
   return BV_COLORS[BV_COLORS.length - 1].clone()
 }
 
-const STAR_VERT =  `
+// Shared GLSL snippet: exact sRGB transfer & valid premultiplied alpha output for both dark and light themes.
+const GLSL_COLOR_HELPERS = `
+vec3 linToSrgb(vec3 c) {
+  vec3 cl = max(c, vec3(0.0));
+  vec3 lo = cl * 12.92;
+  vec3 hi = 1.055 * pow(cl, vec3(1.0 / 2.4)) - 0.055;
+  return mix(lo, hi, step(vec3(0.0031308), cl));
+}
+vec4 composePremul(vec3 darkLin, vec3 lightInkLin, float lightCover, float theme) {
+  vec3 dOut = linToSrgb(1.0 - exp(-max(darkLin, vec3(0.0))));
+  float dAlpha = clamp(max(dOut.r, max(dOut.g, dOut.b)), 0.0, 1.0);
+  float lAlpha = clamp(lightCover, 0.0, 1.0);
+  vec3 lOut = linToSrgb(lightInkLin) * lAlpha;
+  return mix(vec4(dOut, dAlpha), vec4(lOut, lAlpha), theme);
+}
+`
+
+// Constant-index edge lookup (GLSL ES 1.00 safe, zero dynamic array indexing).
+const GLSL_EDGE_LOOKUP = `
+void getLibraEdge(float sel, vec3 s0, vec3 s1, vec3 s2, vec3 s3, vec3 s4, out vec3 a, out vec3 b) {
+  a = s0; b = s1;
+  if (sel > 0.2) { a = s1; b = s2; }
+  if (sel > 0.4) { a = s2; b = s3; }
+  if (sel > 0.6) { a = s3; b = s4; }
+  if (sel > 0.8) { a = s4; b = s1; }
+}
+`
+
+// ---------------------------------------------------------------------------
+// 1. Equipotential & Astrolabe Caustic Field (Analytic 5-Body Gravity + Dial)
+// ---------------------------------------------------------------------------
+const ASTRO_VERT = `
+varying vec2 vLocal;
+void main() {
+  vLocal = position.xy;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`
+
+const ASTRO_FRAG = `
+${GLSL_COLOR_HELPERS}
+uniform float uTime;
+uniform float uReveal;
+uniform float uTheme;
+uniform float uDepth;
+uniform float uQuality;
+uniform float uScrollFade;
+uniform float uWorldPerPx;
+uniform float uTilt;
+uniform float uContourFreq;
+uniform float uContourDrift;
+uniform float uRingInner;
+uniform float uRingOuter;
+uniform vec3 uStarFlat[5];
+uniform float uStarFlux[5];
+uniform float uStarHot[5];
+uniform vec2 uPointerLocal;
+uniform vec3 uSageDark;
+uniform vec3 uSandDark;
+uniform vec3 uSageInk;
+uniform vec3 uSandInk;
+
+varying vec2 vLocal;
+
+void main() {
+  vec2 p = vLocal;
+  float r = length(p);
+  float envMask = 1.0 - smoothstep(2.02, 3.08, r);
+  if (envMask < 0.001) discard;
+
+  // Radial engraving reveal from center outward on load
+  float revRad = uReveal * 3.45;
+  float revMask = 1.0 - smoothstep(revRad - 0.55, revRad, r);
+  float mask = envMask * revMask * uScrollFade;
+  if (mask < 0.001) discard;
+
+  float wpx = max(uWorldPerPx, 0.0015);
+
+  // Exact 5-body gravitational potential & analytic gradient (gives exact world-space contour width!)
+  float phi = 0.0;
+  vec2 grad = vec2(0.0);
+  float hotWave = 0.0;
+  float footprints = 0.0;
+
+  for (int i = 0; i < 5; i++) {
+    vec2 d = p - uStarFlat[i].xy;
+    float dLen = length(d);
+    float r2 = dLen * dLen + 0.055;
+    float invR = inversesqrt(r2);
+    float w = (0.36 + 0.64 * pow(uStarFlux[i], 0.52)) * (1.0 + 0.50 * uStarHot[i]);
+    phi += w * invR;
+    grad += -w * d * (invR * invR * invR);
+
+    // Subtle expanding resonance ring when a project star is hovered or focused
+    float hot = uStarHot[i];
+    if (hot > 0.005) {
+      float ph = fract(uTime * 0.36);
+      float rr = 0.14 + ph * 1.35;
+      float ringD = abs(dLen - rr) / wpx;
+      float ring = (1.0 - smoothstep(0.0, 2.2, ringD)) * (1.0 - ph);
+      float retD = abs(dLen - 0.19) / wpx;
+      float reticle = 1.0 - smoothstep(0.0, 1.5, retD);
+      hotWave += hot * (ring * 0.75 + reticle * 0.9);
+    }
+
+    // Sky-plane footprint markers revealed when stars lift off into 3D real distances
+    if (uDepth > 0.02) {
+      float fpD = abs(dLen - 0.075) / wpx;
+      float fpCross = (1.0 - smoothstep(0.0, 1.1, abs(d.x) / wpx)) * step(abs(d.y), 0.11)
+                    + (1.0 - smoothstep(0.0, 1.1, abs(d.y) / wpx)) * step(abs(d.x), 0.11);
+      footprints += ((1.0 - smoothstep(0.0, 1.35, fpD)) + fpCross * 0.35) * smoothstep(0.02, 0.35, uDepth);
+    }
+  }
+
+  // Pointer acts as a gentle gravitational test mass tilting the contours of the Scales
+  float hasPtr = step(length(uPointerLocal), 8.0);
+  vec2 dp = p - uPointerLocal;
+  float rp2 = dot(dp, dp) + 0.16;
+  float invRp = inversesqrt(rp2);
+  phi += hasPtr * 0.24 * invRp;
+  grad += hasPtr * (-0.24 * dp * (invRp * invRp * invRp));
+
+  // Analytic anti-aliased log-equipotential contours (zero fwidth quad artifacts!)
+  float logPhi = log(max(phi, 1e-4)) * uContourFreq - uTime * uContourDrift;
+  float gradLog = max(length(grad) * (uContourFreq / max(phi, 1e-4)), 0.08);
+  float cellDistWorld = abs(fract(logPhi - 0.5) - 0.5) / gradLog;
+  float minorContour = (1.0 - smoothstep(0.0, 1.25, cellDistWorld / wpx)) * smoothstep(0.45, 1.1, phi);
+
+  float majorLog = logPhi * 0.25;
+  float majorDistWorld = abs(fract(majorLog - 0.5) - 0.5) / (gradLog * 0.25);
+  float majorContour = (1.0 - smoothstep(0.0, 1.55, majorDistWorld / wpx)) * smoothstep(0.55, 1.2, phi);
+
+  // Lagrange saddle caustics: regions of elevated potential where net force approaches zero (equilibrium!)
+  float gradMag = length(grad);
+  float saddle = exp(-gradMag * 3.4) * smoothstep(0.95, 2.0, phi) * smoothstep(4.6, 2.3, phi);
+
+  float caustic = 0.0;
+  if (uQuality > 0.6) {
+    float angG = atan(grad.y, grad.x + 1e-6);
+    float w1 = sin(phi * 11.5 - uTime * 0.55 + angG * 2.0);
+    float w2 = sin(phi * 7.8 + uTime * 0.38 - r * 2.6);
+    caustic = pow(max(0.0, w1 * w2), 2.0) * smoothstep(1.15, 2.7, phi) * smoothstep(2.4, 0.7, r) * 0.34;
+  }
+
+  // Calibrated Astrolabe Balance Meridian Dial around perimeter
+  float ct = cos(uTilt);
+  float st = sin(uTilt);
+  vec2 pr = vec2(ct * p.x - st * p.y, st * p.x + ct * p.y);
+  float ang = atan(pr.y, pr.x + 1e-6);
+  float twoPi = 6.2831853;
+
+  float arcInner = 1.0 - smoothstep(0.0, 1.25, abs(r - uRingInner) / wpx);
+  float arcOuter = 1.0 - smoothstep(0.0, 1.1, abs(r - uRingOuter) / wpx);
+  // Subtle opening gaps at top/bottom for airy composition
+  float arcCut = smoothstep(0.14, 0.42, abs(cos(ang)));
+  float rings = (arcInner * 0.55 + arcOuter * 0.32) * (0.35 + 0.65 * arcCut);
+
+  // 72 minor (5 deg) and 12 major (30 deg zodiacal) vernier ticks between inner & outer rings
+  float inBand = step(uRingInner, r) * step(r, uRingOuter);
+  float inHalfBand = step(uRingInner, r) * step(r, mix(uRingInner, uRingOuter, 0.52));
+  float minorArcPx = abs(fract((ang / twoPi) * 72.0 + 0.5) - 0.5) * (twoPi * r / 72.0) / wpx;
+  float majorArcPx = abs(fract((ang / twoPi) * 12.0 + 0.5) - 0.5) * (twoPi * r / 12.0) / wpx;
+  float ticks = ((1.0 - smoothstep(0.0, 1.05, minorArcPx)) * inHalfBand * 0.42
+              + (1.0 - smoothstep(0.0, 1.35, majorArcPx)) * inBand * 0.85) * (0.4 + 0.6 * arcCut);
+
+  // Subtle equilibrium fulcrum marks at east/west poles of the balance dial
+  float beamBand = step(uRingOuter + 0.04, r) * step(r, uRingOuter + 0.22);
+  float beamPx = abs(pr.y) / wpx;
+  float beamMarks = (1.0 - smoothstep(0.0, 1.25, beamPx)) * beamBand * 0.75;
+
+  float dial = rings + ticks + beamMarks;
+
+  // Compose dark (luminous obsidian astrolabe) & light (botanical ink chart on warm sand vellum)
+  vec3 darkCol = uSageDark * (minorContour * 0.21 + saddle * 0.26 + caustic * 0.24 + rings * 0.22)
+               + uSandDark * (majorContour * 0.28 + ticks * 0.32 + beamMarks * 0.42 + hotWave * 0.55 + footprints * 0.38);
+  // Subtle basin glow in dark mode (tightly bounded around the stars)
+  darkCol += mix(uSageDark, uSandDark, 0.35) * smoothstep(1.1, 3.2, phi) * 0.055;
+  darkCol *= mask;
+
+  float sageCov = (minorContour * 0.16 + saddle * 0.14 + caustic * 0.10 + rings * 0.18 + footprints * 0.28) * mask;
+  float sandCov = (majorContour * 0.22 + ticks * 0.24 + beamMarks * 0.34 + hotWave * 0.44) * mask;
+  float totalCov = clamp(sageCov + sandCov, 0.0, 0.58);
+  vec3 inkCol = mix(uSageInk, uSandInk, clamp(sandCov / max(totalCov, 1e-4), 0.0, 1.0));
+
+  gl_FragColor = composePremul(darkCol, inkCol, totalCov, uTheme);
+}
+`
+
+// ---------------------------------------------------------------------------
+// 2. GPGPU Ping-Pong Symplectic 5-Body Geodesic Simulator
+// ---------------------------------------------------------------------------
+const SIM_QUAD_VERT = `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = vec4(position.xy, 0.0, 1.0);
+}
+`
+
+const SIM_INIT_POS_FRAG = `
+${GLSL_EDGE_LOOKUP}
+uniform sampler2D uSeedTex;
+uniform vec3 uStarPos[5];
+varying vec2 vUv;
+
+void main() {
+  vec4 sd = texture2D(uSeedTex, vUv);
+  vec3 a, b;
+  getLibraEdge(sd.x, uStarPos[0], uStarPos[1], uStarPos[2], uStarPos[3], uStarPos[4], a, b);
+  vec3 p = mix(a, b, sd.y);
+  float ang = sd.z * 6.2831853;
+  float rad = 0.06 + pow(sd.w, 0.7) * 0.65;
+  p.xy += vec2(cos(ang), sin(ang)) * rad;
+  p.z += (sd.z - 0.5) * 0.25;
+  // .w stores remaining normalized lifetime (0..1)
+  gl_FragColor = vec4(p, fract(sd.x * 7.13 + sd.w));
+}
+`
+
+const SIM_INIT_VEL_FRAG = `
+${GLSL_EDGE_LOOKUP}
+uniform sampler2D uSeedTex;
+uniform vec3 uStarPos[5];
+varying vec2 vUv;
+
+void main() {
+  vec4 sd = texture2D(uSeedTex, vUv);
+  vec3 a, b;
+  getLibraEdge(sd.x, uStarPos[0], uStarPos[1], uStarPos[2], uStarPos[3], uStarPos[4], a, b);
+  vec3 d = b - a;
+  float l = max(length(d), 1e-4);
+  vec3 tangent = d / l;
+  vec3 perp = vec3(-tangent.y, tangent.x, 0.0);
+  vec3 vel = (tangent * (0.28 + 0.25 * sd.y) + perp * (sd.z - 0.5) * 0.22);
+  gl_FragColor = vec4(vel, 0.5);
+}
+`
+
+const SIM_VEL_FRAG = `
+${GLSL_EDGE_LOOKUP}
+uniform sampler2D uPosTex;
+uniform sampler2D uVelTex;
+uniform sampler2D uSeedTex;
+uniform vec3 uStarPos[5];
+uniform float uStarFlux[5];
+uniform float uStarHot[5];
+uniform vec2 uPointerLocal;
+uniform float uDt;
+uniform float uTime;
+uniform float uDepth;
+uniform float uGravity;
+uniform float uSwirl;
+uniform float uDamping;
+uniform float uPointerForce;
+
+varying vec2 vUv;
+
+void main() {
+  vec4 posData = texture2D(uPosTex, vUv);
+  vec4 velData = texture2D(uVelTex, vUv);
+  vec4 sd = texture2D(uSeedTex, vUv);
+  vec3 pos = posData.xyz;
+  vec3 vel = velData.xyz;
+  float age = posData.w;
+
+  // Freshly respawned particle: align along its assigned Libra edge
+  if (age > 0.985) {
+    vec3 a, b;
+    getLibraEdge(sd.x, uStarPos[0], uStarPos[1], uStarPos[2], uStarPos[3], uStarPos[4], a, b);
+    vec3 dir = b - a;
+    float l = max(length(dir), 1e-4);
+    dir /= l;
+    vec3 perp = vec3(-dir.y, dir.x, (sd.z - 0.5) * 0.35 * uDepth);
+    vel = dir * (0.24 + 0.26 * sd.y) + perp * ((sd.w - 0.5) * 0.24);
+    gl_FragColor = vec4(vel, 0.35);
+    return;
+  }
+
+  vec3 acc = vec3(0.0);
+  float energy = 0.0;
+  for (int i = 0; i < 5; i++) {
+    vec3 d = uStarPos[i] - pos;
+    float r2 = dot(d, d) + 0.14;
+    float invR = inversesqrt(r2);
+    float invR3 = invR * invR * invR;
+    float w = (0.42 + 0.58 * pow(uStarFlux[i], 0.5)) * (1.0 + 0.65 * uStarHot[i]);
+    // Radial gravity + orbital swirl (cross with z-axis) creates graceful lensing ribbons
+    vec3 radial = d * (uGravity * w * invR3);
+    float spinSign = mod(float(i), 2.0) < 0.5 ? 1.0 : -1.0;
+    vec3 tang = vec3(-d.y, d.x, d.z * 0.35 * uDepth) * (uSwirl * spinSign * w * invR * invR);
+    acc += radial + tang;
+    energy += w * invR;
+  }
+
+  // Pointer test mass gently curves nearby geodesic streams
+  float hasPtr = step(length(uPointerLocal), 8.0);
+  vec3 dp = pos - vec3(uPointerLocal, 0.0);
+  float rp2 = dot(dp, dp) + 0.22;
+  float invRp3 = pow(rp2, -1.5);
+  vec3 ptrSwirl = vec3(-dp.y, dp.x, 0.0) * 0.55 + dp * 0.45;
+  acc += hasPtr * ptrSwirl * (uPointerForce * invRp3);
+
+  // Soft harmonic confinement to keep streams inside the Libra astrolabe basin
+  float r = length(pos.xy);
+  if (r > 1.75) {
+    acc.xy -= pos.xy * ((r - 1.75) * 0.55);
+  }
+  // Keep z gently tethered to the active depth envelope
+  float zPull = mix(1.8, 0.25, uDepth);
+  acc.z -= pos.z * zPull;
+
+  // Mild harmonic breath so streams never freeze into static limit cycles
+  acc.xy += vec2(sin(pos.y * 1.9 + uTime * 0.35), cos(pos.x * 1.9 - uTime * 0.29)) * 0.06;
+
+  vel += acc * uDt;
+  vel *= exp(-uDamping * uDt);
+
+  float spd = length(vel);
+  if (spd > 1.65) vel *= 1.65 / spd;
+  gl_FragColor = vec4(vel, clamp(energy * 0.16, 0.0, 1.0));
+}
+`
+
+const SIM_POS_FRAG = `
+${GLSL_EDGE_LOOKUP}
+uniform sampler2D uPosTex;
+uniform sampler2D uVelTex;
+uniform sampler2D uSeedTex;
+uniform vec3 uStarPos[5];
+uniform float uDt;
+uniform float uTime;
+uniform float uDepth;
+
+varying vec2 vUv;
+
+void main() {
+  vec4 posData = texture2D(uPosTex, vUv);
+  vec4 velData = texture2D(uVelTex, vUv);
+  vec4 sd = texture2D(uSeedTex, vUv);
+
+  vec3 pos = posData.xyz + velData.xyz * uDt;
+  float lifeRate = 0.095 + 0.085 * sd.w;
+  float age = posData.w - uDt * lifeRate;
+
+  if (age <= 0.0 || length(pos) > 3.15) {
+    vec3 a, b;
+    float edgeSel = fract(sd.x + floor(uTime * 0.17 + sd.z * 5.0) * 0.2);
+    getLibraEdge(edgeSel, uStarPos[0], uStarPos[1], uStarPos[2], uStarPos[3], uStarPos[4], a, b);
+    float along = fract(sd.y + uTime * 0.07);
+    pos = mix(a, b, along);
+    float ang = sd.z * 6.2831853 + uTime * 0.3;
+    float spread = 0.04 + pow(sd.w, 1.4) * 0.36;
+    pos.xy += vec2(cos(ang), sin(ang)) * spread;
+    pos.z += (sd.y - 0.5) * (0.06 + 0.22 * uDepth);
+    age = 1.0;
+  }
+
+  gl_FragColor = vec4(pos, age);
+}
+`
+
+// ---------------------------------------------------------------------------
+// 3. Instanced Velocity-Aligned Geodesic Filament Renderer (GPGPU + Fallback)
+// ---------------------------------------------------------------------------
+const STREAM_VERT = `
+${GLSL_EDGE_LOOKUP}
+attribute vec2 aQuad;
+attribute vec2 aRef;
+attribute vec4 aMeta;
+
+uniform sampler2D uPosTex;
+uniform sampler2D uVelTex;
+uniform float uUseGpu;
+uniform vec3 uStarPos[5];
+uniform vec2 uResolution;
+uniform float uDpr;
+uniform float uTime;
+uniform float uReveal;
+uniform float uStreakScale;
+uniform float uDepth;
+
+varying vec2 vQuad;
+varying float vLife;
+varying float vEnergy;
+varying float vTone;
+
+void main() {
+  vec3 pos;
+  vec3 vel;
+  float age;
+  float energy;
+
+  if (uUseGpu > 0.5) {
+    vec4 pd = texture2D(uPosTex, aRef);
+    vec4 vd = texture2D(uVelTex, aRef);
+    pos = pd.xyz;
+    vel = vd.xyz;
+    age = pd.w;
+    energy = vd.w;
+  } else {
+    // Analytic geodesic fallback (also used for static reduced-motion frame)
+    vec3 a, b;
+    getLibraEdge(aMeta.x, uStarPos[0], uStarPos[1], uStarPos[2], uStarPos[3], uStarPos[4], a, b);
+    float t = fract(aMeta.y + uTime * (0.045 + 0.04 * aMeta.z));
+    vec3 chord = b - a;
+    float len = max(length(chord), 1e-4);
+    vec3 dir = chord / len;
+    vec3 perp = vec3(-dir.y, dir.x, 0.0);
+    float arch = sin(t * 3.14159265) * (aMeta.w - 0.5) * 0.95;
+    float wave = sin(t * 6.2831853 + aMeta.z * 6.2831) * 0.12;
+    pos = mix(a, b, t) + perp * (arch + wave);
+    pos.z += (aMeta.z - 0.5) * 0.18 * (0.3 + uDepth);
+    vel = dir * 0.55 + perp * (cos(t * 3.14159265) * (aMeta.w - 0.5) * 0.65);
+    age = t;
+    energy = 0.45 + 0.35 * sin(t * 3.14159265);
+  }
+
+  float radialFade = 1.0 - smoothstep(1.95, 2.85, length(pos.xy));
+  float lifeFade = sin(clamp(age, 0.0, 1.0) * 3.14159265);
+  float vis = radialFade * lifeFade * uReveal;
+
+  vec3 tailPos = pos - vel * (uStreakScale * (0.55 + 0.85 * aMeta.z));
+  vec4 cHead = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+  vec4 cTail = projectionMatrix * modelViewMatrix * vec4(tailPos, 1.0);
+
+  vec2 sHead = (cHead.xy / max(cHead.w, 1e-4)) * uResolution * 0.5;
+  vec2 sTail = (cTail.xy / max(cTail.w, 1e-4)) * uResolution * 0.5;
+  vec2 seg = sHead - sTail;
+  float segLen = length(seg);
+  vec2 fwd = segLen > 0.25 ? seg / segLen : vec2(1.0, 0.0);
+  vec2 side = vec2(-fwd.y, fwd.x);
+
+  float halfLen = clamp(segLen * 0.5, 1.4 * uDpr, 24.0 * uDpr);
+  float halfWid = (0.75 + 0.55 * aMeta.z) * uDpr;
+
+  vec4 cCenter = mix(cTail, cHead, 0.5);
+  vec2 offsetPx = fwd * (aQuad.x * halfLen) + side * (aQuad.y * halfWid);
+
+  gl_Position = cCenter;
+  gl_Position.xy += (offsetPx * 2.0 / uResolution) * cCenter.w;
+  if (vis < 0.004) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+
+  vQuad = aQuad;
+  vLife = vis;
+  vEnergy = energy;
+  vTone = aMeta.w;
+}
+`
+
+const STREAM_FRAG = `
+${GLSL_COLOR_HELPERS}
+uniform float uTheme;
+uniform float uScrollFade;
+uniform vec3 uSageDark;
+uniform vec3 uSandDark;
+uniform vec3 uSageInk;
+uniform vec3 uSandInk;
+
+varying vec2 vQuad;
+varying float vLife;
+varying float vEnergy;
+varying float vTone;
+
+void main() {
+  // Tapered calligraphic stroke: crisp leading tip (+x), gentle tail (-x)
+  float across = exp(-vQuad.y * vQuad.y * 4.2);
+  float along = smoothstep(-1.0, 0.35, vQuad.x) * (1.0 - smoothstep(0.55, 1.0, vQuad.x));
+  float headGlow = exp(-pow((vQuad.x - 0.55) / 0.32, 2.0)) * 0.55;
+  float shape = across * (along + headGlow * across) * vLife * uScrollFade;
+  if (shape < 0.005) discard;
+
+  float sandMix = clamp(vTone * 0.65 + vEnergy * 0.5, 0.0, 1.0);
+  vec3 darkCol = mix(uSageDark, uSandDark, sandMix) * shape * (0.42 + 0.58 * vEnergy);
+  vec3 inkCol = mix(uSageInk, uSandInk, sandMix * 0.7);
+  float inkCov = shape * (0.28 + 0.24 * vEnergy);
+
+  gl_FragColor = composePremul(darkCol, inkCol, inkCov, uTheme);
+}
+`
+
+// ---------------------------------------------------------------------------
+// 4. Primary Libra Stars (Airy Disk + B-V Corona + Optical Diffraction)
+// ---------------------------------------------------------------------------
+const STAR_VERT = `
 attribute float aFlux;
 attribute float aSeed;
 attribute vec3 aTint;
@@ -225,15 +723,12 @@ uniform vec2 uPointerNDC;
 uniform float uAspect;
 uniform float uPointerRadius;
 uniform float uMaxPoint;
-uniform float uMode;   
-uniform vec3 uInk;
-uniform vec3 uLightPos[6];
-uniform float uLightFlux[6];
 
 varying vec3 vTint;
 varying float vI;
 varying float vSpike;
 varying float vFlux;
+varying float vHot;
 
 float hash11(float n) { return fract(sin(n * 127.1) * 43758.5453); }
 
@@ -241,90 +736,86 @@ void main() {
   vec3 pos = mix(position, aDeep, uDepth);
   vec4 mv = modelViewMatrix * vec4(pos, 1.0);
   gl_Position = projectionMatrix * mv;
-  // Size follows the flat position, so a star keeps its apparent size while it slides in depth.
-  float sizeDist = -(modelViewMatrix * vec4(position, 1.0)).z;
+  // Keep apparent size anchored to the sky plane while stars slide in true depth.
+  float sizeDist = max(0.5, -(modelViewMatrix * vec4(position, 1.0)).z);
 
-  float st = (1.0 - clamp(aFlux, 0.0, 1.0)) * 0.5;
-  float seq = clamp((uReveal - st) / 0.5, 0.0, 1.0);
+  float st = (1.0 - clamp(aFlux, 0.0, 1.0)) * 0.45;
+  float seq = clamp((uReveal - st) / 0.55, 0.0, 1.0);
 
+  // Calm atmospheric scintillation (< 1.2 Hz, never harsh flashing)
   float s = aSeed * 6.2831;
-  float tw = 0.50 * sin(uTime * (3.5 + 6.0 * aSeed) + s * 3.0)
-           + 0.30 * sin(uTime * (7.0 + 7.0 * aSeed) + s * 7.0)
-           + 0.20 * sin(uTime * (1.6 + 2.0 * aSeed) + s * 11.0);
-  float amp = mix(0.16, 0.06, clamp(aFlux, 0.0, 1.0));
+  float tw = 0.55 * sin(uTime * (1.8 + 2.2 * aSeed) + s * 3.0)
+           + 0.30 * sin(uTime * (3.1 + 2.4 * aSeed) + s * 7.0)
+           + 0.15 * sin(uTime * (0.9 + 1.1 * aSeed) + s * 11.0);
+  float amp = mix(0.12, 0.05, clamp(aFlux, 0.0, 1.0));
+  float tw01 = 1.0 + uTwinkle * (amp * tw);
 
-  float period = 6.0 + 9.0 * hash11(aSeed * 91.7);
-  float tt = uTime + aSeed * period;
-  float cycle = floor(tt / period);
-  float ph = tt - cycle * period;
-  float fire = step(0.45, hash11(cycle + aSeed * 57.3));
-  float burst = fire * exp(-pow((ph - 0.25) / 0.14, 2.0)) * 0.30;
-  float tw01 = 1.0 + uTwinkle * (amp * tw + burst * (tw * 0.5 + 0.5));
-
-  vec2 ndc = gl_Position.xy / gl_Position.w;
+  vec2 ndc = gl_Position.xy / max(gl_Position.w, 1e-4);
   float hasPointer = step(abs(uPointerNDC.x), 4.0);
   float near = smoothstep(uPointerRadius, 0.0, length((ndc - uPointerNDC) * vec2(uAspect, 1.0))) * hasPointer;
 
-  float lightSum = 0.0;
-  for (int i = 0; i < 6; i++) {
-    lightSum += uLightFlux[i] / (1.0 + pow(distance(pos, uLightPos[i]), 2.0) / 0.81);
-  }
-
-  vI = (0.26 + 0.74 * pow(aFlux, 0.62)) * (1.0 + 0.30 * min(lightSum, 1.2)) * tw01 * seq * (1.0 + 0.35 * near) * (1.0 + 0.9 * aHot);
+  vI = (0.38 + 0.62 * pow(aFlux, 0.55)) * tw01 * seq * (1.0 + 0.28 * near) * (1.0 + 0.75 * aHot);
   vTint = aTint;
-  vSpike = max(aSpike, aHot * 0.7);
+  vSpike = max(aSpike, aHot * 0.85);
   vFlux = clamp(aFlux, 0.0, 1.0);
+  vHot = aHot;
 
-  float size = uSizeBase * (0.34 + 0.66 * pow(aFlux, 0.42)) * (1.0 + 0.10 * (tw01 - 1.0) + 0.15 * near) * (1.0 + 0.3 * aHot);
-  gl_PointSize = clamp(size * uPixelRatio * (uRefDist / sizeDist), 2.0, uMaxPoint);
+  float size = uSizeBase * (0.42 + 0.58 * pow(aFlux, 0.40)) * (1.0 + 0.07 * (tw01 - 1.0) + 0.14 * near) * (1.0 + 0.32 * aHot);
+  gl_PointSize = clamp(size * uPixelRatio * (uRefDist / sizeDist), 3.0, uMaxPoint);
 }
 `
 
-const STAR_FRAG =  `
+const STAR_FRAG = `
+${GLSL_COLOR_HELPERS}
 uniform vec3 uHalo;
 uniform float uExposure;
-uniform float uMode;
+uniform float uTheme;
 uniform vec3 uInk;
+uniform vec3 uSageInk;
 
 varying vec3 vTint;
 varying float vI;
 varying float vSpike;
 varying float vFlux;
+varying float vHot;
 
 void main() {
   vec2 p = (gl_PointCoord - 0.5) * 2.0;
   float r = length(p);
   if (r > 1.0) discard;
-  float edge = 1.0 - smoothstep(0.55, 1.0, r);
-  float coreR = mix(0.13, 0.085, vFlux);
+
+  float edge = 1.0 - smoothstep(0.58, 1.0, r);
+  float coreR = mix(0.13, 0.09, vFlux);
   float core = exp(-pow(r / coreR, 2.0));
-  float glow = exp(-r * mix(6.0, 3.4, vFlux)) * edge;
+  // Subtle optical Airy first diffraction ring around bright or hovered stars
+  float airy = exp(-pow((r - 0.34) / 0.045, 2.0)) * (0.14 * vFlux + 0.36 * vHot) * edge;
+  float glow = exp(-r * mix(5.5, 3.3, vFlux)) * edge;
+
   vec2 q = abs(p);
-  float spikes = (exp(-q.x * 38.0) * exp(-q.y * 2.6) + exp(-q.y * 38.0) * exp(-q.x * 2.6)) * edge * vSpike;
+  float spikes = (exp(-q.x * 42.0) * exp(-q.y * 2.4) + exp(-q.y * 42.0) * exp(-q.x * 2.4)) * edge * vSpike;
+  // Secondary diagonal micro-ticks when hovered
+  vec2 d = abs(vec2(p.x + p.y, p.x - p.y) * 0.7071);
+  float diag = (exp(-d.x * 46.0) * exp(-d.y * 4.2) + exp(-d.y * 46.0) * exp(-d.x * 4.2)) * edge * vHot * 0.55;
 
-  vec3 spikeTint = mix(mix(vTint, vec3(1.0), 0.75), uInk, uMode);
-  vec3 coreTint = mix(vTint, uInk, uMode);
+  vec3 spikeCol = mix(vTint, vec3(1.0), 0.72);
+  vec3 darkCol = vTint * (core * (1.45 + 1.85 * vFlux) + glow * (0.16 + 0.28 * vFlux))
+               + spikeCol * (spikes * (0.14 + 0.14 * vFlux) + diag * 0.22 + airy * 0.85)
+               + uHalo * glow * (0.18 + 0.24 * vFlux);
+  darkCol *= vI * uExposure;
 
-  vec3 col = coreTint * (core * (1.3 + 1.9 * vFlux) + glow * (0.14 + 0.30 * vFlux))
-           + spikeTint * spikes * (0.08 + 0.10 * vFlux)
-           + uHalo * glow * (0.16 + 0.26 * vFlux) * mix(1.0, 0.7, uMode);
-  col *= vI;
-  col = 1.0 - exp(-col * uExposure);
-  gl_FragColor = vec4(col, 1.0);
-  #include <colorspace_fragment>
+  float inkLum = (core * (1.6 + 1.8 * vFlux) + glow * (0.08 + 0.12 * vFlux)
+                + (spikes + diag) * 0.26 + airy * 0.65) * vI * uExposure;
+  float inkCov = 1.0 - exp(-inkLum);
+  vec3 inkCol = mix(uInk, uSageInk, clamp((airy + glow * 0.4) * 1.2, 0.0, 0.65));
 
-  gl_FragColor.a = clamp(max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b)), 0.0, 1.0);
-
-  // Light theme: a dark ink cannot double as its own alpha, so intensity sets coverage.
-  if (uMode > 0.5) {
-    float lum = core * (1.3 + 1.9 * vFlux) + glow * (0.07 + 0.15 * vFlux) + spikes * (0.08 + 0.10 * vFlux);
-    float cover = 1.0 - exp(-lum * vI * uExposure);
-    gl_FragColor = vec4(linearToOutputTexel(vec4(uInk, 1.0)).rgb * cover, cover);
-  }
+  gl_FragColor = composePremul(darkCol, inkCol, inkCov, uTheme);
 }
 `
 
-const LINE_VERT =  `
+// ---------------------------------------------------------------------------
+// 5. Harmonic Libra Tension Edges
+// ---------------------------------------------------------------------------
+const LINE_VERT = `
 attribute vec3 aOther;
 attribute float aSide;
 attribute float aAlong;
@@ -334,6 +825,7 @@ attribute float aDelay;
 attribute float aDur;
 attribute vec3 aDeepPos;
 attribute vec3 aDeepOther;
+attribute float aEdgeHot;
 
 uniform vec2 uResolution;
 uniform float uHalfPx;
@@ -347,35 +839,45 @@ varying float vAcross;
 varying float vFade;
 varying float vSeg;
 varying float vProg;
+varying float vEdgeHot;
 
 void main() {
   vec3 p0 = mix(position, aDeepPos, uDepth);
   vec3 p1 = mix(aOther, aDeepOther, uDepth);
   vec4 c0 = projectionMatrix * modelViewMatrix * vec4(p0, 1.0);
   vec4 c1 = projectionMatrix * modelViewMatrix * vec4(p1, 1.0);
-  vec2 dir = normalize((c1.xy / c1.w - c0.xy / c0.w) * uResolution);
+  vec2 delta = (c1.xy / max(c1.w, 1e-4) - c0.xy / max(c0.w, 1e-4)) * uResolution;
+  float len = length(delta);
+  vec2 dir = len > 1e-4 ? delta / len : vec2(1.0, 0.0);
   vec2 nrm = vec2(-dir.y, dir.x);
+
+  float boost = 1.0 + 0.35 * aEdgeHot;
   gl_Position = c0;
-  gl_Position.xy += nrm * aSide * ((uHalfPx + uFeatherPx) / uResolution) * c0.w;
+  gl_Position.xy += nrm * aSide * (((uHalfPx * boost) + uFeatherPx) * 2.0 / uResolution) * c0.w;
+
   vLocal = p0;
   vAlong = aAlong;
   vAcross = aSide;
   vFade = aFade;
   vSeg = aSeg;
   vProg = clamp((uTrace - aDelay) / aDur, 0.0, 1.0);
+  vEdgeHot = aEdgeHot;
 }
 `
 
-const LINE_FRAG =  `
-uniform float uMode;
-uniform vec3 uLine;
-uniform vec3 uHighlight;
+const LINE_FRAG = `
+${GLSL_COLOR_HELPERS}
+uniform float uTheme;
+uniform float uTime;
+uniform float uScrollFade;
+uniform vec3 uLineDark;
+uniform vec3 uHighlightDark;
+uniform vec3 uLineInk;
 uniform float uLineAlpha;
-uniform float uR0;
 uniform float uPulseEnabled;
 uniform vec2 uPulse;
-uniform vec3 uStarPos[13];
-uniform float uStarFlux[13];
+uniform vec3 uStarPos[5];
+uniform float uStarFlux[5];
 uniform float uHalfPx;
 uniform float uFeatherPx;
 
@@ -385,40 +887,115 @@ varying float vAcross;
 varying float vFade;
 varying float vSeg;
 varying float vProg;
+varying float vEdgeHot;
 
 void main() {
-
   float L = 0.0;
-  for (int i = 0; i < 13; i++) {
+  for (int i = 0; i < 5; i++) {
     float d = distance(vLocal, uStarPos[i]);
-    L += uStarFlux[i] / (1.0 + (d * d) / (uR0 * uR0));
+    L += uStarFlux[i] / (1.0 + (d * d) / 0.85);
   }
+
   float ends = smoothstep(0.0, vFade, vAlong) * (1.0 - smoothstep(1.0 - vFade, 1.0, vAlong));
-  float dPx = abs(vAcross) * (uHalfPx + uFeatherPx);
-  float across = 1.0 - smoothstep(max(uHalfPx - uFeatherPx, 0.0), uHalfPx + uFeatherPx, dPx);
+  float halfW = uHalfPx * (1.0 + 0.35 * vEdgeHot);
+  float dPx = abs(vAcross) * (halfW + uFeatherPx);
+  float across = 1.0 - smoothstep(max(halfW - uFeatherPx, 0.0), halfW + uFeatherPx, dPx);
   float seen = 1.0 - smoothstep(vProg - 0.06, vProg, vAlong);
   float head = exp(-pow((vAlong - vProg) / 0.04, 2.0)) * step(0.001, vProg) * step(vProg, 0.999);
 
-  float a = uLineAlpha * (0.55 + 0.9 * min(L, 1.6)) * ends * across * seen;
-  vec3 col = uLine * a;
+  // Subtle standing harmonic shimmer when a connected project star is hovered
+  float harm = 1.0 + 0.28 * vEdgeHot * (0.5 + 0.5 * sin(vAlong * 18.8495 - uTime * 3.0));
+  float a = uLineAlpha * (0.56 + 0.72 * min(L, 1.5)) * (1.0 + 0.55 * vEdgeHot) * harm * ends * across * seen * uScrollFade;
 
-  float pulse = exp(-pow((vAlong - uPulse.y) / 0.05, 2.0))
+  float pulse = exp(-pow((vAlong - uPulse.y) / 0.055, 2.0))
               * step(0.5, uPulseEnabled) * (1.0 - step(0.5, abs(vSeg - uPulse.x)));
-  col += uHighlight * (head * 0.5 + pulse * 0.8) * across;
 
-  col = 1.0 - exp(-col * 1.15);
-  gl_FragColor = vec4(col, 1.0);
-  #include <colorspace_fragment>
-  gl_FragColor.a = clamp(max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b)), 0.0, 1.0);
+  vec3 darkCol = uLineDark * a + uHighlightDark * (head * 0.55 + pulse * 0.85 + vEdgeHot * 0.16 * ends) * across * uScrollFade;
+  float inkCov = clamp(a * 1.15 + (head * 0.45 + pulse * 0.45) * across * uScrollFade, 0.0, 0.85);
 
-  if (uMode > 0.5) {
-    float cover = clamp(a * 1.2 + (head * 0.5 + pulse * 0.5) * across, 0.0, 1.0);
-    gl_FragColor = vec4(linearToOutputTexel(vec4(uLine, 1.0)).rgb * cover, cover);
-  }
+  gl_FragColor = composePremul(darkCol * 1.15, uLineInk, inkCov, uTheme);
 }
 `
 
-const FIELD_VERT =  `
+// ---------------------------------------------------------------------------
+// 6. 3D Depth Sightline Vernier Rails (Emerge during "Real distances" / Drag)
+// ---------------------------------------------------------------------------
+const TETHER_VERT = `
+attribute vec3 aOtherFlat;
+attribute vec3 aDeep;
+attribute vec3 aOtherDeep;
+attribute float aIsEnd;
+attribute float aSide;
+attribute float aAlong;
+
+uniform vec2 uResolution;
+uniform float uHalfPx;
+uniform float uFeatherPx;
+uniform float uDepth;
+
+varying float vAlong;
+varying float vAcross;
+varying float vLen;
+
+void main() {
+  vec3 pFlat = position;
+  vec3 pDeep = mix(pFlat, aDeep, uDepth);
+  vec3 oFlat = aOtherFlat;
+  vec3 oDeep = mix(oFlat, aOtherDeep, uDepth);
+
+  vec3 p0 = aIsEnd > 0.5 ? pDeep : pFlat;
+  vec3 p1 = aIsEnd > 0.5 ? oFlat : oDeep;
+  vLen = distance(pFlat, pDeep);
+
+  vec4 c0 = projectionMatrix * modelViewMatrix * vec4(p0, 1.0);
+  vec4 c1 = projectionMatrix * modelViewMatrix * vec4(p1, 1.0);
+  vec2 delta = (c1.xy / max(c1.w, 1e-4) - c0.xy / max(c0.w, 1e-4)) * uResolution;
+  float len = length(delta);
+  vec2 dir = len > 1e-4 ? delta / len : vec2(0.0, 1.0);
+  vec2 nrm = vec2(-dir.y, dir.x);
+
+  gl_Position = c0;
+  gl_Position.xy += nrm * aSide * ((uHalfPx + uFeatherPx) * 2.0 / uResolution) * c0.w;
+
+  vAlong = aAlong;
+  vAcross = aSide;
+}
+`
+
+const TETHER_FRAG = `
+${GLSL_COLOR_HELPERS}
+uniform float uDepth;
+uniform float uTheme;
+uniform float uScrollFade;
+uniform vec3 uSandDark;
+uniform vec3 uSandInk;
+uniform float uHalfPx;
+uniform float uFeatherPx;
+
+varying float vAlong;
+varying float vAcross;
+varying float vLen;
+
+void main() {
+  float vis = smoothstep(0.05, 0.35, uDepth) * smoothstep(0.04, 0.20, vLen) * uScrollFade;
+  if (vis < 0.005) discard;
+
+  float dPx = abs(vAcross) * (uHalfPx + uFeatherPx);
+  float across = 1.0 - smoothstep(max(uHalfPx - uFeatherPx, 0.0), uHalfPx + uFeatherPx, dPx);
+  // Crisp vernier dashes scaled by real depth span
+  float dashPhase = fract(vAlong * max(6.0, vLen * 12.0));
+  float dash = smoothstep(0.15, 0.25, dashPhase) * (1.0 - smoothstep(0.70, 0.80, dashPhase));
+  float ends = smoothstep(0.03, 0.14, vAlong) * (1.0 - smoothstep(0.86, 0.97, vAlong));
+  float a = across * (0.25 + 0.75 * dash) * ends * vis;
+
+  gl_FragColor = composePremul(uSandDark * a * 0.58, uSandInk, a * 0.52, uTheme);
+}
+`
+
+// ---------------------------------------------------------------------------
+// 7. Deep-Sky Background Field (Includes real υ Lib & τ Lib + Text-Zone Mask)
+// ---------------------------------------------------------------------------
+const FIELD_VERT = `
 attribute float aSeed;
 attribute vec3 aTint;
 attribute float aFlux;
@@ -429,6 +1006,7 @@ uniform float uSizeBase;
 uniform float uRefDist;
 uniform float uTwinkle;
 uniform float uReveal;
+uniform vec4 uHostNDC;
 
 varying vec3 vTint;
 varying float vI;
@@ -436,26 +1014,35 @@ varying float vI;
 void main() {
   vec3 p = position;
   float s = aSeed * 6.2831;
-  p.x += sin(uTime * 0.031 + s) * 0.012;
-  p.y += cos(uTime * 0.023 + s * 1.7) * 0.012;
+  p.x += sin(uTime * 0.029 + s) * 0.012;
+  p.y += cos(uTime * 0.021 + s * 1.7) * 0.012;
 
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
 
-  float tw = 0.6 * sin(uTime * (2.2 + 3.5 * aSeed) + s * 3.0) + 0.4 * sin(uTime * (5.5 + 4.0 * aSeed) + s * 7.0);
-  float tw01 = 1.0 + uTwinkle * 0.08 * tw;
+  // Attenuate peripheral stars outside the host column so headline & buttons stay high-contrast
+  vec2 ndc = gl_Position.xy / max(gl_Position.w, 1e-4);
+  vec2 dHost = (ndc - uHostNDC.xy) / max(uHostNDC.zw, vec2(0.18));
+  float textGuard = mix(0.32, 1.0, 1.0 - smoothstep(0.85, 1.95, length(dHost)));
 
-  vI = (0.11 + 0.45 * pow(aFlux, 0.92)) * tw01 * uReveal;
+  float tw = 0.6 * sin(uTime * (1.7 + 2.1 * aSeed) + s * 3.0) + 0.4 * sin(uTime * (3.2 + 2.4 * aSeed) + s * 7.0);
+  float tw01 = 1.0 + uTwinkle * 0.06 * tw;
+
+  vI = (0.09 + 0.36 * pow(aFlux, 0.92)) * tw01 * uReveal * textGuard;
   vTint = aTint;
 
-  float size = uSizeBase * (0.28 + 0.42 * sqrt(aFlux));
-  gl_PointSize = clamp(size * uPixelRatio * (uRefDist / -mv.z), 1.5, 7.0 + 7.0 * smoothstep(0.35, 1.0, aFlux));
+  float size = uSizeBase * (0.28 + 0.40 * sqrt(aFlux));
+  gl_PointSize = clamp(size * uPixelRatio * (uRefDist / max(0.5, -mv.z)), 1.5, 6.0 + 5.5 * smoothstep(0.35, 1.0, aFlux));
 }
 `
 
-const FIELD_FRAG =  `
+const FIELD_FRAG = `
+${GLSL_COLOR_HELPERS}
 uniform float uExposure;
-uniform vec3 uTintMul;
+uniform float uTheme;
+uniform float uScrollFade;
+uniform vec3 uSageInk;
+
 varying vec3 vTint;
 varying float vI;
 
@@ -464,40 +1051,20 @@ void main() {
   float r = length(p);
   if (r > 1.0) discard;
   float edge = 1.0 - smoothstep(0.55, 1.0, r);
-  float core = exp(-pow(r / 0.13, 2.0));
-  float glow = exp(-r * 4.0) * edge;
+  float core = exp(-pow(r / 0.14, 2.0));
+  float glow = exp(-r * 4.2) * edge;
 
-  vec3 col = vTint * uTintMul * (core * 1.3 + glow * 0.18) * vI;
-  col = 1.0 - exp(-col * uExposure);
-  gl_FragColor = vec4(col, 1.0);
-  #include <colorspace_fragment>
-  gl_FragColor.a = clamp(max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b)), 0.0, 1.0);
+  float shape = (core * 1.2 + glow * 0.16) * vI * uScrollFade;
+  vec3 darkCol = vTint * shape * uExposure;
+  float inkCov = clamp(shape * 0.42, 0.0, 0.38);
+
+  gl_FragColor = composePremul(darkCol, uSageInk, inkCov, uTheme);
 }
 `
 
-const HAZE_VERT =  `
-varying vec2 vUv;
-void main() {
-  vUv = uv;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-}
-`
-
-const HAZE_FRAG =  `
-uniform vec3 uColor;
-uniform float uAlpha;
-varying vec2 vUv;
-
-void main() {
-  vec2 p = (vUv - 0.5) * 2.0;
-  float r = length(p);
-  float a = exp(-r * r * 3.4) * uAlpha * (1.0 - smoothstep(0.55, 0.95, r));
-  gl_FragColor = vec4(uColor * a, 1.0);
-  #include <colorspace_fragment>
-  gl_FragColor.a = clamp(max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b)), 0.0, 1.0);
-}
-`
-
+// ---------------------------------------------------------------------------
+// Procedural Geometry Builders
+// ---------------------------------------------------------------------------
 type StarBuild = {
   positions: Float32Array
   flux: Float32Array
@@ -533,35 +1100,6 @@ function buildPrimary(spikesOn: boolean): StarBuild {
   return { positions, flux, seeds, tints, spikes, count }
 }
 
-// Faint decorative stars scattered around the figure (own layer, no lines, dimmer than
-// any primary). The brightest among them act as secondary light sources for the figure.
-// The first `staticCount` stars ignore drag entirely; the rest drift very slightly.
-function buildDecor(count: number): StarBuild & { staticCount: number } {
-  const rng = mulberry32(CONFIG.seed + 2)
-  const staticCount = count - Math.max(1, Math.round(count * 0.25))
-  const positions = new Float32Array(count * 3)
-  const flux = new Float32Array(count)
-  const seeds = new Float32Array(count)
-  const tints = new Float32Array(count * 3)
-  const spikes = new Float32Array(count)
-
-  for (let i = 0; i < count; i++) {
-    const ang = rng() * Math.PI * 2
-    const rad = 1.5 + Math.pow(rng(), 1.4) * 1.9
-    positions[i * 3] = Math.cos(ang) * rad * 1.15
-    positions[i * 3 + 1] = Math.sin(ang) * rad * 0.85
-    positions[i * 3 + 2] = -0.4 - rng() * 1.5
-    flux[i] = Math.pow(rng(), 2.2) * 0.22
-    seeds[i] = rng()
-    const c = bvToPalette(-0.1 + rng() * 1.4)
-    tints[i * 3] = c.r
-    tints[i * 3 + 1] = c.g
-    tints[i * 3 + 2] = c.b
-  }
-
-  return { positions, flux, seeds, tints, spikes, count, staticCount }
-}
-
 type LineBuild = {
   positions: Float32Array
   others: Float32Array
@@ -594,7 +1132,7 @@ function buildLines(
     const dx = b.x - a.x
     const dy = b.y - a.y
     const dz = b.z - a.z
-    const len = Math.hypot(dx, dy, dz)
+    const len = Math.max(1e-4, Math.hypot(dx, dy, dz))
     const g = cfg.gap
     const sx = a.x + (dx / len) * g
     const sy = a.y + (dy / len) * g
@@ -604,7 +1142,7 @@ function buildLines(
     const ez = b.z - (dz / len) * g
     const delay = s * cfg.traceStagger
     const dur = cfg.traceDur
-    const fade = Math.min(0.18, Math.max(0.03, 0.16 / Math.max(len, 1e-4)))
+    const fade = Math.min(0.18, Math.max(0.03, 0.16 / len))
 
     for (let v = 0; v < 4; v++) {
       const i = s * 4 + v
@@ -626,6 +1164,56 @@ function buildLines(
   return { positions, others, sides, alongs, fades, segs, delays, durs }
 }
 
+function buildTetherGeometry(flatV: readonly THREE.Vector3[]) {
+  const n = flatV.length
+  const positions = new Float32Array(n * 4 * 3)
+  const otherFlat = new Float32Array(n * 4 * 3)
+  const deep = new Float32Array(n * 4 * 3)
+  const otherDeep = new Float32Array(n * 4 * 3)
+  const isEndAttr = new Float32Array(n * 4)
+  const sides = new Float32Array(n * 4)
+  const alongs = new Float32Array(n * 4)
+  const idx: number[] = []
+
+  for (let s = 0; s < n; s++) {
+    const f = flatV[s]
+    const b = s * 4
+    idx.push(b, b + 1, b + 2, b + 2, b + 1, b + 3)
+    for (let v = 0; v < 4; v++) {
+      const i = b + v
+      const isEnd = v >= 2
+      positions[i * 3] = f.x
+      positions[i * 3 + 1] = f.y
+      positions[i * 3 + 2] = f.z
+      otherFlat[i * 3] = f.x
+      otherFlat[i * 3 + 1] = f.y
+      otherFlat[i * 3 + 2] = f.z
+      deep[i * 3] = f.x
+      deep[i * 3 + 1] = f.y
+      deep[i * 3 + 2] = f.z
+      otherDeep[i * 3] = f.x
+      otherDeep[i * 3 + 1] = f.y
+      otherDeep[i * 3 + 2] = f.z
+      isEndAttr[i] = isEnd ? 1 : 0
+      sides[i] = v === 0 || v === 2 ? -1 : 1
+      alongs[i] = isEnd ? 1 : 0
+    }
+  }
+
+  const geo = new THREE.BufferGeometry()
+  const deepBuf = new THREE.BufferAttribute(deep, 3)
+  const otherDeepBuf = new THREE.BufferAttribute(otherDeep, 3)
+  geo.setAttribute("position", new THREE.BufferAttribute(positions, 3))
+  geo.setAttribute("aOtherFlat", new THREE.BufferAttribute(otherFlat, 3))
+  geo.setAttribute("aDeep", deepBuf)
+  geo.setAttribute("aOtherDeep", otherDeepBuf)
+  geo.setAttribute("aIsEnd", new THREE.BufferAttribute(isEndAttr, 1))
+  geo.setAttribute("aSide", new THREE.BufferAttribute(sides, 1))
+  geo.setAttribute("aAlong", new THREE.BufferAttribute(alongs, 1))
+  geo.setIndex(idx)
+  return { geo, deepBuf, otherDeepBuf }
+}
+
 type FieldBuild = { positions: Float32Array; seeds: Float32Array; tints: Float32Array; flux: Float32Array }
 
 function buildField(count: number, camZ: number, aspect: number): FieldBuild {
@@ -636,9 +1224,9 @@ function buildField(count: number, camZ: number, aspect: number): FieldBuild {
   const seeds = new Float32Array(total)
   const tints = new Float32Array(total * 3)
   const flux = new Float32Array(total)
-  const base = new THREE.Color(CONFIG.palette.starWhite)
-  const warm = new THREE.Color("#ffe9cf")
-  const cool = new THREE.Color("#e4eedf")
+  const base = new THREE.Color(CONFIG.palette.sandWarm)
+  const warm = new THREE.Color("#f3e3cc")
+  const cool = new THREE.Color("#dce8d7")
   const grey = new THREE.Color(CONFIG.palette.dustGrey)
   const c = new THREE.Color()
 
@@ -646,15 +1234,15 @@ function buildField(count: number, camZ: number, aspect: number): FieldBuild {
   for (let i = 0; i < count; i++) {
     const shell = i % 3
     const dist = camZ + 5 + shell * 6 + rng() * 6
-    const halfH = dist * Math.tan(fovHalf) * 1.3
-    const halfW = halfH * Math.max(aspect, 1) * 1.15
+    const halfH = dist * Math.tan(fovHalf) * 1.25
+    const halfW = halfH * Math.max(aspect, 1) * 1.1
     positions[i * 3] = (rng() * 2 - 1) * halfW
     positions[i * 3 + 1] = (rng() * 2 - 1) * halfH
     positions[i * 3 + 2] = camZ - dist
     seeds[i] = rng()
-    flux[i] = rng() < 0.06 ? 0.5 + rng() * 0.5 : Math.pow(rng(), 2.2)
+    flux[i] = rng() < 0.05 ? 0.45 + rng() * 0.45 : Math.pow(rng(), 2.3)
     const pick = rng()
-    c.copy(pick < 0.7 ? base : pick < 0.9 ? warm : cool)
+    c.copy(pick < 0.7 ? base : pick < 0.88 ? warm : cool)
     c.lerp(grey, 0.5)
     tints[i * 3] = c.r
     tints[i * 3 + 1] = c.g
@@ -678,6 +1266,91 @@ function buildField(count: number, camZ: number, aspect: number): FieldBuild {
   return { positions, seeds, tints, flux }
 }
 
+function buildStreamGeometry(simSize: number): THREE.InstancedBufferGeometry {
+  const count = simSize * simSize
+  const rng = mulberry32(CONFIG.seed + 7)
+  const geo = new THREE.InstancedBufferGeometry()
+  geo.instanceCount = count
+
+  const quad = new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1])
+  geo.setAttribute("aQuad", new THREE.BufferAttribute(quad, 2))
+  geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(12), 3))
+  geo.setIndex([0, 1, 2, 2, 1, 3])
+
+  const refs = new Float32Array(count * 2)
+  const meta = new Float32Array(count * 4)
+  for (let y = 0; y < simSize; y++) {
+    for (let x = 0; x < simSize; x++) {
+      const i = y * simSize + x
+      refs[i * 2] = (x + 0.5) / simSize
+      refs[i * 2 + 1] = (y + 0.5) / simSize
+      meta[i * 4] = rng()
+      meta[i * 4 + 1] = rng()
+      meta[i * 4 + 2] = rng()
+      meta[i * 4 + 3] = rng()
+    }
+  }
+
+  geo.setAttribute("aRef", new THREE.InstancedBufferAttribute(refs, 2))
+  geo.setAttribute("aMeta", new THREE.InstancedBufferAttribute(meta, 4))
+  return geo
+}
+
+function buildSeedTexture(simSize: number): THREE.DataTexture {
+  const rng = mulberry32(CONFIG.seed + 13)
+  const data = new Uint8Array(simSize * simSize * 4)
+  for (let i = 0; i < data.length; i++) {
+    data[i] = Math.floor(rng() * 256)
+  }
+  const tex = new THREE.DataTexture(data, simSize, simSize, THREE.RGBAFormat, THREE.UnsignedByteType)
+  tex.minFilter = THREE.NearestFilter
+  tex.magFilter = THREE.NearestFilter
+  tex.generateMipmaps = false
+  tex.needsUpdate = true
+  return tex
+}
+
+function probeFloatRenderTargetType(renderer: THREE.WebGLRenderer): THREE.TextureDataType | null {
+  try {
+    const gl = renderer.getContext()
+    const vtxUnits = gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS) as number
+    if (!vtxUnits || vtxUnits < 2) return null
+
+    gl.getExtension("EXT_color_buffer_float")
+    gl.getExtension("EXT_color_buffer_half_float")
+
+    const candidates: THREE.TextureDataType[] = [THREE.HalfFloatType, THREE.FloatType]
+    for (const type of candidates) {
+      const rt = new THREE.WebGLRenderTarget(2, 2, {
+        type,
+        format: THREE.RGBAFormat,
+        minFilter: THREE.NearestFilter,
+        magFilter: THREE.NearestFilter,
+        depthBuffer: false,
+        stencilBuffer: false,
+        generateMipmaps: false,
+      })
+      try {
+        renderer.setRenderTarget(rt)
+        const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER)
+        renderer.setRenderTarget(null)
+        rt.dispose()
+        gl.getError()
+        if (status === gl.FRAMEBUFFER_COMPLETE) return type
+      } catch {
+        renderer.setRenderTarget(null)
+        rt.dispose()
+      }
+    }
+  } catch {
+    return null
+  }
+  return null
+}
+
+// ---------------------------------------------------------------------------
+// Main Scene Initializer
+// ---------------------------------------------------------------------------
 let active: { host: HTMLElement; destroy: () => void } | null = null
 
 function pickTier(): Tier {
@@ -689,20 +1362,39 @@ function pickTier(): Tier {
 
 type DragState = "idle" | "dragging" | "inertia"
 
+type GpuSimResources = {
+  simSize: number
+  texType: THREE.TextureDataType
+  posRT: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget]
+  velRT: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget]
+  ping: number
+  seedTex: THREE.DataTexture
+  quadGeo: THREE.PlaneGeometry
+  simScene: THREE.Scene
+  simCam: THREE.OrthographicCamera
+  simMesh: THREE.Mesh
+  initPosMat: THREE.ShaderMaterial
+  initVelMat: THREE.ShaderMaterial
+  velMat: THREE.ShaderMaterial
+  posMat: THREE.ShaderMaterial
+  seedAll: () => void
+  stepSim: (dt: number) => void
+  dispose: () => void
+}
+
 export function initHeroThree(host: HTMLElement, opts: HeroOptions = {}): HeroThree | null {
   if (active) {
     if (active.host === host) return active
     active.destroy()
     active = null
   }
-  if (typeof window === "undefined") return null
+  if (typeof window === "undefined" || typeof document === "undefined") return null
 
   const tierName = pickTier()
   const tier = CONFIG.tiers[tierName]
 
   const heroEl = (host.closest("#hero") as HTMLElement | null) ?? host
   const fovHalfRad = THREE.MathUtils.degToRad(CONFIG.camera.fov / 2)
-  // Frame the figure to the host box, whatever the height of the hero around it.
   const fitCamZ = () => {
     const box = Math.max(1, Math.min(host.clientWidth, host.clientHeight))
     return (FIG_SCALE * Math.max(1, heroEl.clientHeight)) / (CONFIG.hostFill * box * Math.tan(fovHalfRad))
@@ -716,12 +1408,17 @@ export function initHeroThree(host: HTMLElement, opts: HeroOptions = {}): HeroTh
       premultipliedAlpha: true,
       antialias: true,
       powerPreference: "high-performance",
-      stencil: true,
-      depth: true,
+      stencil: false,
+      depth: false,
     })
+    if (!renderer.getContext()) {
+      renderer.dispose()
+      return null
+    }
   } catch {
     return null
   }
+
   const canvas = renderer.domElement
   canvas.className = "hero-canvas"
   canvas.style.pointerEvents = "none"
@@ -739,10 +1436,14 @@ export function initHeroThree(host: HTMLElement, opts: HeroOptions = {}): HeroTh
   renderer.setClearColor(0x000000, 0)
   renderer.outputColorSpace = THREE.SRGBColorSpace
 
-  const halo = new THREE.Color(CONFIG.palette.violet)
-  const lineColor = new THREE.Color(CONFIG.palette.violetLight)
-  const violetDeep = new THREE.Color(CONFIG.palette.violetDeep)
-  const highlight = new THREE.Color(CONFIG.palette.highlight)
+  // Palette colors in linear space (THREE.Color converts hex sRGB -> linear automatically in r152+)
+  const sageDark = new THREE.Color(CONFIG.palette.sage)
+  const sageBright = new THREE.Color(CONFIG.palette.sageBright)
+  const sandDark = new THREE.Color(CONFIG.palette.sand)
+  const sandWarm = new THREE.Color(CONFIG.palette.sandWarm)
+  const sageInk = new THREE.Color(CONFIG.palette.sageInk)
+  const sandInk = new THREE.Color(CONFIG.palette.sandInk)
+  const starInk = new THREE.Color(CONFIG.palette.starInk)
 
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(CONFIG.camera.fov, 1, CONFIG.camera.near, CONFIG.camera.far)
@@ -751,13 +1452,70 @@ export function initHeroThree(host: HTMLElement, opts: HeroOptions = {}): HeroTh
   const pivot = new THREE.Group()
   pivot.rotation.order = "YXZ"
   const gFig = new THREE.Group()
-  const gCreative = new THREE.Group()
-  pivot.add(gFig, gCreative)
-  const gDecorStatic = new THREE.Group()
-  const gDecorDrift = new THREE.Group()
-  root.add(pivot, gDecorStatic, gDecorDrift)
+  pivot.add(gFig)
+  root.add(pivot)
   scene.add(root)
 
+  // Star data & depth vectors
+  const nStars = PRIMARY_ORDER.length
+  const flatV = PRIMARY_ORDER.map(k => new THREE.Vector3(PRIMARY_SCENE[k].x, PRIMARY_SCENE[k].y, PRIMARY_SCENE[k].z))
+  const deepV = flatV.map(v => v.clone())
+  const liveStarPos = flatV.map(v => v.clone())
+  const starFluxArr = PRIMARY_ORDER.map(k => magToFlux(PRIMARY_SCENE[k].mag))
+  const starHotArr = [0, 0, 0, 0, 0]
+  const deepScene = {} as Record<PrimaryKey, { x: number; y: number; z: number }>
+  PRIMARY_ORDER.forEach((k, i) => {
+    deepScene[k] = deepV[i]
+  })
+
+  // Shared premultiplied alpha blending works identically for dark (screen/luminous) and light (ink) themes!
+  const premulBlend = {
+    transparent: true,
+    depthWrite: false,
+    depthTest: false,
+    blending: THREE.CustomBlending,
+    blendEquation: THREE.AddEquation,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneMinusSrcAlphaFactor,
+  } as const
+
+  // 1. Equipotential Astrolabe Plate (Stage 0 — renders on Frame 1)
+  const astroGeo = new THREE.PlaneGeometry(CONFIG.astrolabe.planeSize, CONFIG.astrolabe.planeSize, 1, 1)
+  const astroMat = new THREE.ShaderMaterial({
+    ...premulBlend,
+    side: THREE.DoubleSide,
+    vertexShader: ASTRO_VERT,
+    fragmentShader: ASTRO_FRAG,
+    uniforms: {
+      uTime: { value: 0 },
+      uReveal: { value: 0 },
+      uTheme: { value: 0 },
+      uDepth: { value: 0 },
+      uQuality: { value: 1 },
+      uScrollFade: { value: 1 },
+      uWorldPerPx: { value: 0.008 },
+      uTilt: { value: 0 },
+      uContourFreq: { value: CONFIG.astrolabe.contourFreq },
+      uContourDrift: { value: CONFIG.astrolabe.contourDrift },
+      uRingInner: { value: CONFIG.astrolabe.ringInner },
+      uRingOuter: { value: CONFIG.astrolabe.ringOuter },
+      uStarFlat: { value: flatV },
+      uStarFlux: { value: starFluxArr },
+      uStarHot: { value: starHotArr },
+      uPointerLocal: { value: new THREE.Vector2(99, 99) },
+      uSageDark: { value: sageDark },
+      uSandDark: { value: sandDark },
+      uSageInk: { value: sageInk },
+      uSandInk: { value: sandInk },
+    },
+  })
+  const astroMesh = new THREE.Mesh(astroGeo, astroMat)
+  astroMesh.position.z = -0.04
+  astroMesh.renderOrder = 1
+  astroMesh.frustumCulled = false
+  gFig.add(astroMesh)
+
+  // 2. Primary Libra Stars (Stage 0)
   const stars = buildPrimary(tier.spikes)
   const starGeo = new THREE.BufferGeometry()
   starGeo.setAttribute("position", new THREE.BufferAttribute(stars.positions, 3))
@@ -770,52 +1528,23 @@ export function initHeroThree(host: HTMLElement, opts: HeroOptions = {}): HeroTh
   starGeo.setAttribute("aDeep", deepAttr)
   starGeo.setAttribute("aHot", hotAttr)
 
-  const decor = buildDecor(tier.decor)
-  const mkDecorGeo = (offset: number, n: number) => {
-    const g = new THREE.BufferGeometry()
-    g.setAttribute("position", new THREE.BufferAttribute(decor.positions.slice(offset * 3, (offset + n) * 3), 3))
-    g.setAttribute("aFlux", new THREE.BufferAttribute(decor.flux.slice(offset, offset + n), 1))
-    g.setAttribute("aSeed", new THREE.BufferAttribute(decor.seeds.slice(offset, offset + n), 1))
-    g.setAttribute("aTint", new THREE.BufferAttribute(decor.tints.slice(offset * 3, (offset + n) * 3), 3))
-    g.setAttribute("aSpike", new THREE.BufferAttribute(decor.spikes.slice(offset, offset + n), 1))
-    g.setAttribute("aDeep", new THREE.BufferAttribute(decor.positions.slice(offset * 3, (offset + n) * 3), 3))
-    g.setAttribute("aHot", new THREE.BufferAttribute(new Float32Array(n), 1))
-    return g
-  }
-  const decorGeoStatic = mkDecorGeo(0, decor.staticCount)
-  const decorGeoDrift = mkDecorGeo(decor.staticCount, decor.count - decor.staticCount)
-
-  const lightIdx = Array.from(decor.flux.keys()).sort((a, b) => decor.flux[b] - decor.flux[a])
-  const decorVec = (i: number) => new THREE.Vector3(decor.positions[i * 3], decor.positions[i * 3 + 1], decor.positions[i * 3 + 2])
-  const uLightPos = lightIdx.slice(0, 6).map(decorVec)
-  const uLightFlux = lightIdx.slice(0, 6).map(i => decor.flux[i])
-  while (uLightPos.length < 6) {
-    uLightPos.push(new THREE.Vector3(1e4, 1e4, 1e4))
-    uLightFlux.push(0)
-  }
-
   let maxPoint = 64
   try {
-    const gl = renderer.getContext() as WebGLRenderingContext
+    const gl = renderer.getContext()
     const range = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE) as Float32Array | null
-    if (range && range.length >= 2) maxPoint = Math.min(128, Math.max(16, range[1]))
+    if (range && range.length >= 2) maxPoint = Math.min(128, Math.max(20, range[1]))
   } catch {
+    // keep conservative default
   }
 
   const starMat = new THREE.ShaderMaterial({
+    ...premulBlend,
     vertexShader: STAR_VERT,
     fragmentShader: STAR_FRAG,
-    transparent: true,
-    depthWrite: false,
-    depthTest: false,
-    blending: THREE.CustomBlending,
-    blendEquation: THREE.AddEquation,
-    blendSrc: THREE.OneFactor,
-    blendDst: THREE.OneFactor,
     uniforms: {
       uTime: { value: 0 },
       uPixelRatio: { value: dprState.value },
-      uSizeBase: { value: CONFIG.sweep.baseSize * tier.sizeMul },
+      uSizeBase: { value: CONFIG.stars.baseSize * tier.sizeMul },
       uRefDist: { value: 6 },
       uTwinkle: { value: 1 },
       uReveal: { value: 0 },
@@ -824,26 +1553,19 @@ export function initHeroThree(host: HTMLElement, opts: HeroOptions = {}): HeroTh
       uAspect: { value: 1 },
       uPointerRadius: { value: CONFIG.parallax.radius },
       uMaxPoint: { value: maxPoint },
-      uHalo: { value: halo },
-      uExposure: { value: CONFIG.lighting.exposure },
-      uMode: { value: 0 },
-      uInk: { value: new THREE.Color("#1f2b1c") },
-      uLightPos: { value: uLightPos },
-      uLightFlux: { value: uLightFlux },
+      uHalo: { value: sageDark },
+      uExposure: { value: CONFIG.stars.exposure },
+      uTheme: { value: 0 },
+      uInk: { value: starInk },
+      uSageInk: { value: sageInk },
     },
   })
   const starPts = new THREE.Points(starGeo, starMat)
+  starPts.renderOrder = 5
   starPts.frustumCulled = false
   gFig.add(starPts)
 
-  const decorStatic = new THREE.Points(decorGeoStatic, starMat)
-  decorStatic.frustumCulled = false
-  gDecorStatic.add(decorStatic)
-
-  const decorDrift = new THREE.Points(decorGeoDrift, starMat)
-  decorDrift.frustumCulled = false
-  gDecorDrift.add(decorDrift)
-
+  // 3. Harmonic Libra Tension Edges (Stage 0)
   const lb = buildLines(CONFIG.lines)
   const lineGeo = new THREE.BufferGeometry()
   lineGeo.setAttribute("position", new THREE.BufferAttribute(lb.positions, 3))
@@ -856,155 +1578,70 @@ export function initHeroThree(host: HTMLElement, opts: HeroOptions = {}): HeroTh
   lineGeo.setAttribute("aDur", new THREE.BufferAttribute(lb.durs, 1))
   const lineDeepPos = new THREE.BufferAttribute(new Float32Array(lb.positions), 3)
   const lineDeepOther = new THREE.BufferAttribute(new Float32Array(lb.others), 3)
+  const edgeHotAttr = new THREE.BufferAttribute(new Float32Array(LIBRA_LINES.length * 4), 1)
   lineGeo.setAttribute("aDeepPos", lineDeepPos)
   lineGeo.setAttribute("aDeepOther", lineDeepOther)
-  const idx: number[] = []
+  lineGeo.setAttribute("aEdgeHot", edgeHotAttr)
+  const lineIdx: number[] = []
   for (let s = 0; s < LIBRA_LINES.length; s++) {
     const b = s * 4
-    idx.push(b, b + 1, b + 2, b + 2, b + 1, b + 3)
+    lineIdx.push(b, b + 1, b + 2, b + 2, b + 1, b + 3)
   }
-  lineGeo.setIndex(idx)
-
-  const uStarPos: THREE.Vector3[] = []
-  const uStarFlux: number[] = []
-  for (const key of PRIMARY_ORDER) {
-    const d = PRIMARY_SCENE[key]
-    uStarPos.push(new THREE.Vector3(d.x, d.y, d.z))
-    uStarFlux.push(magToFlux(d.mag))
-  }
-  for (const i of lightIdx.slice(0, 8)) {
-    uStarPos.push(decorVec(i))
-    uStarFlux.push(decor.flux[i])
-  }
-  while (uStarPos.length < 13) {
-    uStarPos.push(new THREE.Vector3(1e4, 1e4, 1e4))
-    uStarFlux.push(0)
-  }
-
-  // Depth view. Each star slides along its line of sight from Earth (the camera) to a depth set by its real
-  // distance. The front view is therefore unchanged; only turning the figure shows the third dimension.
-  const flatV = PRIMARY_ORDER.map(k => new THREE.Vector3(PRIMARY_SCENE[k].x, PRIMARY_SCENE[k].y, PRIMARY_SCENE[k].z))
-  const deepV = flatV.map(v => v.clone())
-  const deepScene = {} as Record<PrimaryKey, { x: number; y: number; z: number }>
-  PRIMARY_ORDER.forEach((k, i) => {
-    deepScene[k] = deepV[i]
-  })
-  const earth = new THREE.Vector3()
-  const updateDeep = () => {
-    earth.set(-root.position.x, -root.position.y, baseCamZ)
-    PRIMARY_ORDER.forEach((k, i) => {
-      const f = flatV[i]
-      const z = DEPTH_Z[k]
-      const t = (earth.z - z) / Math.max(1e-3, earth.z - f.z)
-      deepV[i].set(earth.x + (f.x - earth.x) * t, earth.y + (f.y - earth.y) * t, z)
-      deepAttr.setXYZ(i, deepV[i].x, deepV[i].y, deepV[i].z)
-    })
-    deepAttr.needsUpdate = true
-    const lbDeep = buildLines(CONFIG.lines, k => deepScene[k])
-    ;(lineDeepPos.array as Float32Array).set(lbDeep.positions)
-    ;(lineDeepOther.array as Float32Array).set(lbDeep.others)
-    lineDeepPos.needsUpdate = true
-    lineDeepOther.needsUpdate = true
-  }
+  lineGeo.setIndex(lineIdx)
 
   const lineMat = new THREE.ShaderMaterial({
+    ...premulBlend,
+    side: THREE.DoubleSide,
     vertexShader: LINE_VERT,
     fragmentShader: LINE_FRAG,
-    transparent: true,
-    depthWrite: false,
-    depthTest: false,
-    side: THREE.DoubleSide,
-    blending: THREE.CustomBlending,
-    blendEquation: THREE.AddEquation,
-    blendSrc: THREE.OneFactor,
-    blendDst: THREE.OneFactor,
     uniforms: {
       uResolution: { value: new THREE.Vector2(1, 1) },
       uHalfPx: { value: CONFIG.lines.widthPx },
       uFeatherPx: { value: CONFIG.lines.featherPx },
       uTrace: { value: 0 },
       uDepth: { value: 0 },
-      uMode: { value: 0 },
-      uLine: { value: lineColor },
-      uHighlight: { value: highlight },
+      uTheme: { value: 0 },
+      uTime: { value: 0 },
+      uScrollFade: { value: 1 },
+      uLineDark: { value: sageBright },
+      uHighlightDark: { value: sandWarm },
+      uLineInk: { value: sageInk },
       uLineAlpha: { value: CONFIG.lines.alpha },
-      uR0: { value: CONFIG.lighting.haloR0 },
       uPulseEnabled: { value: 0 },
       uPulse: { value: new THREE.Vector2(-1, -1) },
-      uStarPos: { value: uStarPos },
-      uStarFlux: { value: uStarFlux },
+      uStarPos: { value: liveStarPos },
+      uStarFlux: { value: starFluxArr },
     },
   })
-  const lines = new THREE.Mesh(lineGeo, lineMat)
-  lines.frustumCulled = false
-  gFig.add(lines)
+  const linesMesh = new THREE.Mesh(lineGeo, lineMat)
+  linesMesh.renderOrder = 3
+  linesMesh.frustumCulled = false
+  gFig.add(linesMesh)
 
-  let hazeMat: THREE.ShaderMaterial | null = null
-  if (tier.haze) {
-    const hazeGeo = new THREE.PlaneGeometry(5.5, 5.5)
-    hazeMat = new THREE.ShaderMaterial({
-      vertexShader: HAZE_VERT,
-      fragmentShader: HAZE_FRAG,
-      transparent: true,
-      depthWrite: false,
-      depthTest: false,
-      blending: THREE.CustomBlending,
-      blendEquation: THREE.AddEquation,
-      blendSrc: THREE.OneFactor,
-      blendDst: THREE.OneFactor,
-      uniforms: {
-        uColor: { value: violetDeep },
-        uAlpha: { value: 0 },
-      },
-    })
-    const haze = new THREE.Mesh(hazeGeo, hazeMat)
-    haze.position.set(0.1, 0.55, -1.5)
-    haze.renderOrder = -1
-    haze.frustumCulled = false
-    root.add(haze)
-  }
+  // 4. 3D Depth Sightline Vernier Rails (Stage 0)
+  const tethers = buildTetherGeometry(flatV)
+  const tetherMat = new THREE.ShaderMaterial({
+    ...premulBlend,
+    side: THREE.DoubleSide,
+    vertexShader: TETHER_VERT,
+    fragmentShader: TETHER_FRAG,
+    uniforms: {
+      uResolution: { value: new THREE.Vector2(1, 1) },
+      uHalfPx: { value: 0.9 },
+      uFeatherPx: { value: 0.7 },
+      uDepth: { value: 0 },
+      uTheme: { value: 0 },
+      uScrollFade: { value: 1 },
+      uSandDark: { value: sandDark },
+      uSandInk: { value: sandInk },
+    },
+  })
+  const tetherMesh = new THREE.Mesh(tethers.geo, tetherMat)
+  tetherMesh.renderOrder = 4
+  tetherMesh.frustumCulled = false
+  gFig.add(tetherMesh)
 
-  const auraLobes: { mesh: THREE.Mesh; mat: THREE.ShaderMaterial; x: number; y: number; alpha: number; driftR: number; driftPeriod: number; phase: number }[] = []
-  const auraGeos: THREE.BufferGeometry[] = []
-  const auraMats: THREE.ShaderMaterial[] = []
-  const mkAuraLobe = (
-    size: [number, number],
-    pos: [number, number, number],
-    color: THREE.Color,
-    alpha: number,
-    driftR: number,
-    driftPeriod: number,
-    phase: number,
-  ) => {
-    const geo = new THREE.PlaneGeometry(size[0], size[1])
-    const mat = new THREE.ShaderMaterial({
-      vertexShader: HAZE_VERT,
-      fragmentShader: HAZE_FRAG,
-      transparent: true,
-      depthWrite: false,
-      depthTest: false,
-      blending: THREE.CustomBlending,
-      blendEquation: THREE.AddEquation,
-      blendSrc: THREE.OneFactor,
-      blendDst: THREE.OneFactor,
-      uniforms: {
-        uColor: { value: color },
-        uAlpha: { value: alpha },
-      },
-    })
-    const mesh = new THREE.Mesh(geo, mat)
-    mesh.position.set(pos[0], pos[1], pos[2])
-    mesh.renderOrder = -1
-    mesh.frustumCulled = false
-    root.add(mesh)
-    auraLobes.push({ mesh, mat, x: pos[0], y: pos[1], alpha, driftR, driftPeriod, phase })
-    auraGeos.push(geo)
-    auraMats.push(mat)
-  }
-
-  mkAuraLobe([5.0, 4.6], [-0.1, -0.25, -0.9], halo, 0.05, 0.35, 38, 0)
-  mkAuraLobe([3.4, 3.0], [0.9, 0.6, -1.3], violetDeep, 0.035, 0.5, 53, 2.1)
-
+  // 5. Deep-Sky Background Field (Stage 0, attenuated over headline/CTA area)
   const fb = buildField(
     tier.field,
     baseCamZ,
@@ -1016,29 +1653,284 @@ export function initHeroThree(host: HTMLElement, opts: HeroOptions = {}): HeroTh
   fieldGeo.setAttribute("aTint", new THREE.BufferAttribute(fb.tints, 3))
   fieldGeo.setAttribute("aFlux", new THREE.BufferAttribute(fb.flux, 1))
   const fieldMat = new THREE.ShaderMaterial({
+    ...premulBlend,
     vertexShader: FIELD_VERT,
     fragmentShader: FIELD_FRAG,
-    transparent: true,
-    depthWrite: false,
-    depthTest: false,
-    blending: THREE.CustomBlending,
-    blendEquation: THREE.AddEquation,
-    blendSrc: THREE.OneFactor,
-    blendDst: THREE.OneFactor,
     uniforms: {
       uTime: { value: 0 },
       uPixelRatio: { value: dprState.value },
-      uSizeBase: { value: CONFIG.sweep.fieldSize },
+      uSizeBase: { value: CONFIG.stars.fieldSize },
       uRefDist: { value: 6 },
       uTwinkle: { value: 1 },
       uReveal: { value: 0 },
-      uExposure: { value: CONFIG.lighting.exposure },
-      uTintMul: { value: new THREE.Color(1, 1, 1) },
+      uExposure: { value: CONFIG.stars.exposure },
+      uTheme: { value: 0 },
+      uScrollFade: { value: 1 },
+      uSageInk: { value: sageInk },
+      uHostNDC: { value: new THREE.Vector4(0.4, 0, 0.5, 0.7) },
     },
   })
   const fieldPts = new THREE.Points(fieldGeo, fieldMat)
+  fieldPts.renderOrder = 0
   fieldPts.frustumCulled = false
   scene.add(fieldPts)
+
+  // 6. Stage-1 Deferred GPGPU Geodesic Filament Stream (Boots AFTER first frame!)
+  const dummyTex = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1, THREE.RGBAFormat, THREE.UnsignedByteType)
+  dummyTex.needsUpdate = true
+
+  let streamGeo: THREE.InstancedBufferGeometry | null = null
+  let streamMat: THREE.ShaderMaterial | null = null
+  let streamMesh: THREE.Mesh | null = null
+  let gpuSim: GpuSimResources | null = null
+  let streamBooted = false
+  let streamBootTime = 0
+  let bootTimer: number | null = null
+  let destroyed = false
+  let simFrameSkip = 1
+  let simTickCounter = 0
+
+  const geometries: THREE.BufferGeometry[] = [astroGeo, starGeo, lineGeo, tethers.geo, fieldGeo]
+  const materials: THREE.ShaderMaterial[] = [astroMat, starMat, lineMat, tetherMat, fieldMat]
+  const textures: THREE.Texture[] = [dummyTex]
+
+  const initGpuSim = (simSize: number, texType: THREE.TextureDataType): GpuSimResources => {
+    const rtOpts: THREE.RenderTargetOptions = {
+      type: texType,
+      format: THREE.RGBAFormat,
+      minFilter: THREE.NearestFilter,
+      magFilter: THREE.NearestFilter,
+      depthBuffer: false,
+      stencilBuffer: false,
+      generateMipmaps: false,
+    }
+    const posRT: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget] = [
+      new THREE.WebGLRenderTarget(simSize, simSize, rtOpts),
+      new THREE.WebGLRenderTarget(simSize, simSize, rtOpts),
+    ]
+    const velRT: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget] = [
+      new THREE.WebGLRenderTarget(simSize, simSize, rtOpts),
+      new THREE.WebGLRenderTarget(simSize, simSize, rtOpts),
+    ]
+    const seedTex = buildSeedTexture(simSize)
+    const quadGeo = new THREE.PlaneGeometry(2, 2)
+    const simScene = new THREE.Scene()
+    const simCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)
+
+    const initPosMat = new THREE.ShaderMaterial({
+      vertexShader: SIM_QUAD_VERT,
+      fragmentShader: SIM_INIT_POS_FRAG,
+      depthTest: false,
+      depthWrite: false,
+      uniforms: {
+        uSeedTex: { value: seedTex },
+        uStarPos: { value: liveStarPos },
+      },
+    })
+    const initVelMat = new THREE.ShaderMaterial({
+      vertexShader: SIM_QUAD_VERT,
+      fragmentShader: SIM_INIT_VEL_FRAG,
+      depthTest: false,
+      depthWrite: false,
+      uniforms: {
+        uSeedTex: { value: seedTex },
+        uStarPos: { value: liveStarPos },
+      },
+    })
+    const velMat = new THREE.ShaderMaterial({
+      vertexShader: SIM_QUAD_VERT,
+      fragmentShader: SIM_VEL_FRAG,
+      depthTest: false,
+      depthWrite: false,
+      uniforms: {
+        uPosTex: { value: posRT[0].texture },
+        uVelTex: { value: velRT[0].texture },
+        uSeedTex: { value: seedTex },
+        uStarPos: { value: liveStarPos },
+        uStarFlux: { value: starFluxArr },
+        uStarHot: { value: starHotArr },
+        uPointerLocal: { value: astroMat.uniforms.uPointerLocal.value },
+        uDt: { value: 0.016 },
+        uTime: { value: 0 },
+        uDepth: { value: 0 },
+        uGravity: { value: CONFIG.sim.gravity },
+        uSwirl: { value: CONFIG.sim.swirl },
+        uDamping: { value: CONFIG.sim.damping },
+        uPointerForce: { value: CONFIG.sim.pointerForce },
+      },
+    })
+    const posMat = new THREE.ShaderMaterial({
+      vertexShader: SIM_QUAD_VERT,
+      fragmentShader: SIM_POS_FRAG,
+      depthTest: false,
+      depthWrite: false,
+      uniforms: {
+        uPosTex: { value: posRT[0].texture },
+        uVelTex: { value: velRT[0].texture },
+        uSeedTex: { value: seedTex },
+        uStarPos: { value: liveStarPos },
+        uDt: { value: 0.016 },
+        uTime: { value: 0 },
+        uDepth: { value: 0 },
+      },
+    })
+
+    const simMesh = new THREE.Mesh(quadGeo, initPosMat)
+    simMesh.frustumCulled = false
+    simScene.add(simMesh)
+
+    const res: GpuSimResources = {
+      simSize,
+      texType,
+      posRT,
+      velRT,
+      ping: 0,
+      seedTex,
+      quadGeo,
+      simScene,
+      simCam,
+      simMesh,
+      initPosMat,
+      initVelMat,
+      velMat,
+      posMat,
+      seedAll() {
+        const prevTarget = renderer.getRenderTarget()
+        simMesh.material = initPosMat
+        renderer.setRenderTarget(posRT[0])
+        renderer.render(simScene, simCam)
+        renderer.setRenderTarget(posRT[1])
+        renderer.render(simScene, simCam)
+
+        simMesh.material = initVelMat
+        renderer.setRenderTarget(velRT[0])
+        renderer.render(simScene, simCam)
+        renderer.setRenderTarget(velRT[1])
+        renderer.render(simScene, simCam)
+
+        renderer.setRenderTarget(prevTarget)
+        res.ping = 0
+      },
+      stepSim(dt: number) {
+        const read = res.ping
+        const write = 1 - read
+        const prevTarget = renderer.getRenderTarget()
+
+        velMat.uniforms.uPosTex.value = posRT[read].texture
+        velMat.uniforms.uVelTex.value = velRT[read].texture
+        velMat.uniforms.uDt.value = dt
+        velMat.uniforms.uTime.value = time
+        velMat.uniforms.uDepth.value = depthCur
+        simMesh.material = velMat
+        renderer.setRenderTarget(velRT[write])
+        renderer.render(simScene, simCam)
+
+        posMat.uniforms.uPosTex.value = posRT[read].texture
+        posMat.uniforms.uVelTex.value = velRT[write].texture
+        posMat.uniforms.uDt.value = dt
+        posMat.uniforms.uTime.value = time
+        posMat.uniforms.uDepth.value = depthCur
+        simMesh.material = posMat
+        renderer.setRenderTarget(posRT[write])
+        renderer.render(simScene, simCam)
+
+        renderer.setRenderTarget(prevTarget)
+        res.ping = write
+      },
+      dispose() {
+        posRT[0].dispose()
+        posRT[1].dispose()
+        velRT[0].dispose()
+        velRT[1].dispose()
+        seedTex.dispose()
+        quadGeo.dispose()
+        initPosMat.dispose()
+        initVelMat.dispose()
+        velMat.dispose()
+        posMat.dispose()
+      },
+    }
+
+    res.seedAll()
+    return res
+  }
+
+  const bootStreamStage = () => {
+    if (destroyed || streamBooted || contextLost) return
+    streamBooted = true
+    streamBootTime = time
+
+    const simSize = tier.simSize
+    streamGeo = buildStreamGeometry(simSize)
+    geometries.push(streamGeo)
+
+    const texType = reduced ? null : probeFloatRenderTargetType(renderer)
+    if (texType !== null) {
+      gpuSim = initGpuSim(simSize, texType)
+      // Pre-warm a few silent steps so ribbons already curve smoothly as they fade in
+      for (let i = 0; i < 12; i++) gpuSim.stepSim(0.025)
+    }
+
+    const res = renderer.getDrawingBufferSize(new THREE.Vector2())
+    streamMat = new THREE.ShaderMaterial({
+      ...premulBlend,
+      side: THREE.DoubleSide,
+      vertexShader: STREAM_VERT,
+      fragmentShader: STREAM_FRAG,
+      uniforms: {
+        uPosTex: { value: gpuSim ? gpuSim.posRT[gpuSim.ping].texture : dummyTex },
+        uVelTex: { value: gpuSim ? gpuSim.velRT[gpuSim.ping].texture : dummyTex },
+        uUseGpu: { value: gpuSim ? 1 : 0 },
+        uStarPos: { value: liveStarPos },
+        uResolution: { value: res },
+        uDpr: { value: dprState.value },
+        uTime: { value: time },
+        uReveal: { value: reduced ? 1 : 0 },
+        uStreakScale: { value: CONFIG.sim.streakScale },
+        uDepth: { value: depthCur },
+        uTheme: { value: themeCur },
+        uScrollFade: { value: 1 - heroProgress * 0.72 },
+        uSageDark: { value: sageDark },
+        uSandDark: { value: sandDark },
+        uSageInk: { value: sageInk },
+        uSandInk: { value: sandInk },
+      },
+    })
+    materials.push(streamMat)
+
+    streamMesh = new THREE.Mesh(streamGeo, streamMat)
+    streamMesh.renderOrder = 2
+    streamMesh.frustumCulled = false
+    gFig.add(streamMesh)
+
+    if (reduced) step(0)
+  }
+
+  // Compute true-distance 3D sightline endpoints whenever hero/host layout changes
+  const earth = new THREE.Vector3()
+  const updateDeep = () => {
+    earth.set(-root.position.x, -root.position.y, baseCamZ)
+    PRIMARY_ORDER.forEach((k, i) => {
+      const f = flatV[i]
+      const z = DEPTH_Z[k]
+      const t = (earth.z - z) / Math.max(1e-3, earth.z - f.z)
+      deepV[i].set(earth.x + (f.x - earth.x) * t, earth.y + (f.y - earth.y) * t, z)
+      deepAttr.setXYZ(i, deepV[i].x, deepV[i].y, deepV[i].z)
+      for (let v = 0; v < 4; v++) {
+        tethers.deepBuf.setXYZ(i * 4 + v, deepV[i].x, deepV[i].y, deepV[i].z)
+        tethers.otherDeepBuf.setXYZ(i * 4 + v, deepV[i].x, deepV[i].y, deepV[i].z)
+      }
+    })
+    deepAttr.needsUpdate = true
+    tethers.deepBuf.needsUpdate = true
+    tethers.otherDeepBuf.needsUpdate = true
+
+    const lbDeep = buildLines(CONFIG.lines, k => deepScene[k])
+    ;(lineDeepPos.array as Float32Array).set(lbDeep.positions)
+    ;(lineDeepOther.array as Float32Array).set(lbDeep.others)
+    lineDeepPos.needsUpdate = true
+    lineDeepOther.needsUpdate = true
+  }
 
   const coarse = window.matchMedia("(pointer: coarse)").matches
   const reduceMql = window.matchMedia("(prefers-reduced-motion: reduce)")
@@ -1052,10 +1944,13 @@ export function initHeroThree(host: HTMLElement, opts: HeroOptions = {}): HeroTh
   let raf = 0
   let prevNow = 0
   let pulseSeg = -1
+
+  // Adaptive quality governor state
   let emaFrameMs = 16
   let govState: "warmup" | "measure" = "warmup"
   let govCount = 0
-  let lastStepDown = 0
+  let lastGovChange = 0
+  let qualityLevel = 3 // 3 = full, 2 = reduced particles, 1 = half-rate sim, 0 = reduced caustic detail
 
   let surfaceW = 1
   let surfaceH = 1
@@ -1063,7 +1958,11 @@ export function initHeroThree(host: HTMLElement, opts: HeroOptions = {}): HeroTh
   const pointerCur = { x: 9, y: 9 }
   const rect = { left: 0, top: 0, width: 1, height: 1 }
 
-  // Star buttons and the depth switch are real DOM laid over the canvas: keyboard reachable, 44px targets.
+  const isLight = () => document.documentElement.getAttribute("data-theme") === "light"
+  let themeTarget = isLight() ? 1 : 0
+  let themeCur = themeTarget
+
+  // Accessible HTML overlay buttons over the canvas (keyboard reachable, preserved class contract)
   const links = opts.links ?? []
   const overlay = document.createElement("div")
   overlay.className = "star-links"
@@ -1111,7 +2010,6 @@ export function initHeroThree(host: HTMLElement, opts: HeroOptions = {}): HeroTh
     heroEl.appendChild(overlay)
   }
 
-  const nStars = PRIMARY_ORDER.length
   const hoverFlag = new Uint8Array(nStars)
   const focusFlag = new Uint8Array(nStars)
   const hotTarget = new Float32Array(nStars)
@@ -1119,27 +2017,14 @@ export function initHeroThree(host: HTMLElement, opts: HeroOptions = {}): HeroTh
   let hoverAny = false
   let holdSide = false
   let depthCur = 0
-
-  const materials = [starMat, lineMat, fieldMat, ...auraMats]
-  const geometries = [starGeo, decorGeoStatic, decorGeoDrift, lineGeo, fieldGeo, ...auraGeos]
-  if (hazeMat) materials.push(hazeMat)
-
-  const accentInk = new THREE.Color("#3d5737")
-  const isLight = () => document.documentElement.getAttribute("data-theme") === "light"
+  let tiltCur = 0
 
   const applyTheme = () => {
-    const light = isLight()
-    starMat.uniforms.uMode.value = light ? 1 : 0
-    fieldMat.uniforms.uTintMul.value.setScalar(light ? 0.6 : 1)
-    lineMat.uniforms.uMode.value = light ? 1 : 0
-    lineMat.uniforms.uLine.value = light ? accentInk : lineColor
-    lineMat.uniforms.uHighlight.value = light ? accentInk : highlight
-    const dst = light ? THREE.OneMinusSrcAlphaFactor : THREE.OneFactor
-    for (const m of materials) {
-      m.blendDst = dst
-      m.needsUpdate = true
+    themeTarget = isLight() ? 1 : 0
+    if (reduced) {
+      themeCur = themeTarget
+      step(0)
     }
-    if (reduced) step(0)
   }
 
   const applyComposition = () => {
@@ -1150,7 +2035,11 @@ export function initHeroThree(host: HTMLElement, opts: HeroOptions = {}): HeroTh
     const nr = host.getBoundingClientRect()
     const ndcX = (((nr.left + nr.width / 2) - (hr.left + hr.width / 2)) / Math.max(1, hr.width)) * 2
     const ndcY = -((((nr.top + nr.height / 2) - (hr.top + hr.height / 2)) / Math.max(1, hr.height)) * 2)
+    const halfW = (nr.width / Math.max(1, hr.width))
+    const halfH = (nr.height / Math.max(1, hr.height))
+
     root.position.set((ndcX * visW) / 2, (ndcY * visH) / 2, 0)
+    fieldMat.uniforms.uHostNDC.value.set(ndcX, ndcY, halfW, halfH)
     overlay.style.setProperty("--host-x", `${nr.left - hr.left}px`)
     overlay.style.setProperty("--host-y", `${nr.top - hr.top}px`)
     overlay.style.setProperty("--host-w", `${nr.width}px`)
@@ -1172,17 +2061,46 @@ export function initHeroThree(host: HTMLElement, opts: HeroOptions = {}): HeroTh
     lineMat.uniforms.uResolution.value.copy(res)
     lineMat.uniforms.uHalfPx.value = CONFIG.lines.widthPx * dprState.value
     lineMat.uniforms.uFeatherPx.value = CONFIG.lines.featherPx * dprState.value
+    tetherMat.uniforms.uResolution.value.copy(res)
+    tetherMat.uniforms.uHalfPx.value = 0.85 * dprState.value
+    tetherMat.uniforms.uFeatherPx.value = 0.7 * dprState.value
     starMat.uniforms.uPixelRatio.value = dprState.value
     fieldMat.uniforms.uPixelRatio.value = dprState.value
     starMat.uniforms.uAspect.value = aspect
+    if (streamMat) {
+      streamMat.uniforms.uResolution.value.copy(res)
+      streamMat.uniforms.uDpr.value = dprState.value
+    }
 
     baseCamZ = fitCamZ()
     camera.position.z = baseCamZ
     starMat.uniforms.uRefDist.value = baseCamZ
     fieldMat.uniforms.uRefDist.value = baseCamZ
+    astroMat.uniforms.uWorldPerPx.value = (2 * baseCamZ * Math.tan(fovHalfRad)) / surfaceH
     applyComposition()
 
     if (reduced) step(0)
+  }
+
+  const applyQualityTier = () => {
+    const maxCount = tier.simSize * tier.simSize
+    if (qualityLevel >= 3) {
+      astroMat.uniforms.uQuality.value = 1.0
+      simFrameSkip = 1
+      if (streamGeo) streamGeo.instanceCount = maxCount
+    } else if (qualityLevel === 2) {
+      astroMat.uniforms.uQuality.value = 1.0
+      simFrameSkip = 1
+      if (streamGeo) streamGeo.instanceCount = Math.round(maxCount * 0.65)
+    } else if (qualityLevel === 1) {
+      astroMat.uniforms.uQuality.value = 0.8
+      simFrameSkip = 2
+      if (streamGeo) streamGeo.instanceCount = Math.round(maxCount * 0.5)
+    } else {
+      astroMat.uniforms.uQuality.value = 0.4
+      simFrameSkip = 2
+      if (streamGeo) streamGeo.instanceCount = Math.round(maxCount * 0.35)
+    }
   }
 
   const drag = {
@@ -1202,6 +2120,7 @@ export function initHeroThree(host: HTMLElement, opts: HeroOptions = {}): HeroTh
     lt: 0,
     captured: false,
     pointerDown: false,
+    justDragged: false,
   }
 
   const radPerPx = () =>
@@ -1222,6 +2141,7 @@ export function initHeroThree(host: HTMLElement, opts: HeroOptions = {}): HeroTh
     }
     drag.id = e.pointerId
     drag.pointerDown = true
+    drag.justDragged = false
     drag.sx = e.clientX
     drag.sy = e.clientY
     drag.vYaw = 0
@@ -1238,10 +2158,12 @@ export function initHeroThree(host: HTMLElement, opts: HeroOptions = {}): HeroTh
     if (!drag.captured) {
       if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < CONFIG.drag.deadzonePx) return
       drag.captured = true
+      drag.justDragged = true
       drag.state = "dragging"
       try {
         host.setPointerCapture(e.pointerId)
       } catch {
+        // ignore if pointer already released
       }
       drag.lx = e.clientX
       drag.ly = e.clientY
@@ -1303,7 +2225,7 @@ export function initHeroThree(host: HTMLElement, opts: HeroOptions = {}): HeroTh
     scrollQueued = true
     requestAnimationFrame(() => {
       scrollQueued = false
-      applyScroll()
+      if (!destroyed) applyScroll()
     })
   }
 
@@ -1339,20 +2261,57 @@ export function initHeroThree(host: HTMLElement, opts: HeroOptions = {}): HeroTh
     }
   }
 
+  // Reusable math objects for zero-GC ray-plane pointer projection & button placement
   const tmpV = new THREE.Vector3()
+  const rayOrig = new THREE.Vector3()
+  const rayDir = new THREE.Vector3()
+  const invPivotMat = new THREE.Matrix4()
+  const pointerLocalCur = new THREE.Vector2(99, 99)
   let lastReveal = -1
   let lastApart = false
+
+  const projectPointerToPlate = (hasPtr: boolean, dt: number) => {
+    if (!hasPtr) {
+      pointerLocalCur.set(99, 99)
+      astroMat.uniforms.uPointerLocal.value.set(99, 99)
+      return
+    }
+    pivot.updateMatrixWorld(true)
+    invPivotMat.copy(pivot.matrixWorld).invert()
+    rayOrig.copy(camera.position).applyMatrix4(invPivotMat)
+    rayDir.set(pointerCur.x, pointerCur.y, 0.5).unproject(camera).sub(camera.position).normalize()
+    rayDir.transformDirection(invPivotMat)
+
+    if (Math.abs(rayDir.z) > 1e-4) {
+      const t = -rayOrig.z / rayDir.z
+      if (t > 0) {
+        const lx = rayOrig.x + rayDir.x * t
+        const ly = rayOrig.y + rayDir.y * t
+        if (pointerLocalCur.x > 50) {
+          pointerLocalCur.set(lx, ly)
+        } else {
+          const e = dt > 0 ? 1 - Math.exp(-8.5 * dt) : 1
+          pointerLocalCur.x += (lx - pointerLocalCur.x) * e
+          pointerLocalCur.y += (ly - pointerLocalCur.y) * e
+        }
+        astroMat.uniforms.uPointerLocal.value.copy(pointerLocalCur)
+        return
+      }
+    }
+    astroMat.uniforms.uPointerLocal.value.set(99, 99)
+  }
+
   const updateOverlay = () => {
     if (!starBtns.length) return
     camera.updateMatrixWorld()
     starPts.updateWorldMatrix(true, false)
     for (const b of starBtns) {
-      tmpV.lerpVectors(flatV[b.idx], deepV[b.idx], depthCur).applyMatrix4(starPts.matrixWorld).project(camera)
+      tmpV.copy(liveStarPos[b.idx]).applyMatrix4(starPts.matrixWorld).project(camera)
       const px = (tmpV.x * 0.5 + 0.5) * surfaceW
       const py = (-tmpV.y * 0.5 + 0.5) * surfaceH
       b.el.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`
     }
-    const rv = reduced ? 1 : clamp01((time - 1.4) / 0.8)
+    const rv = reduced ? 1 : clamp01((time - 1.1) / 0.75)
     if (rv !== lastReveal) {
       overlay.style.opacity = String(rv)
       lastReveal = rv
@@ -1364,8 +2323,43 @@ export function initHeroThree(host: HTMLElement, opts: HeroOptions = {}): HeroTh
     }
   }
 
+  const revealCurve = (t: number) => (reduced ? 1 : Math.pow(clamp01(t / CONFIG.reveal.starsSec), 0.62))
+  const TRACE_TOTAL = 1 + (LIBRA_LINES.length - 1) * CONFIG.lines.traceStagger
+  const traceCurve = (t: number) =>
+    reduced ? TRACE_TOTAL : clamp01((t - CONFIG.reveal.starsSec * 0.38) / CONFIG.reveal.linesSec) * TRACE_TOTAL
+
+  const pulseHead = (t: number) => {
+    if (pulseSeg < 0 || reduced) return -1
+    const ph = ((t - 1) % CONFIG.pulse.periodSec) / CONFIG.pulse.periodSec
+    return ph >= 0 && ph <= 0.36 ? ph / 0.36 : -1
+  }
+
+  const pickPulseSegment = () => {
+    if (!CONFIG.pulse.enabled || reduced) {
+      pulseSeg = -1
+      return
+    }
+    pulseSeg = (pulseSeg + 2) % LIBRA_LINES.length
+  }
+
+  let lastPulseChange = 0
+  const updatePulse = () => {
+    if (time - lastPulseChange > CONFIG.pulse.periodSec) {
+      lastPulseChange = time
+      pickPulseSegment()
+    }
+  }
+
+  // Precompute edge endpoint indices for hover propagation
+  const edgeIndices = LIBRA_LINES.map(([a, b]) => [PRIMARY_ORDER.indexOf(a), PRIMARY_ORDER.indexOf(b)] as const)
+
   const step = (dt: number) => {
     time += dt
+
+    // Smooth dark <-> light theme crossfade
+    const themeK = dt > 0 ? 1 - Math.exp(-CONFIG.themeEase * dt) : 1
+    themeCur += (themeTarget - themeCur) * themeK
+    if (Math.abs(themeTarget - themeCur) < 0.002) themeCur = themeTarget
 
     const c = CONFIG.drag
     const maxY = THREE.MathUtils.degToRad(c.maxYaw)
@@ -1393,9 +2387,9 @@ export function initHeroThree(host: HTMLElement, opts: HeroOptions = {}): HeroTh
         }
       }
     }
-    drag.rawYaw = Math.max(-maxY * 1.6, Math.min(maxY * 1.6, drag.rawYaw))
-    drag.rawPitch = Math.max(-maxP * 1.6, Math.min(maxP * 1.6, drag.rawPitch))
-    const followEase = 1 - Math.exp(-c.follow * dt)
+    drag.rawYaw = clampN(drag.rawYaw, -maxY * 1.6, maxY * 1.6)
+    drag.rawPitch = clampN(drag.rawPitch, -maxP * 1.6, maxP * 1.6)
+    const followEase = dt > 0 ? 1 - Math.exp(-c.follow * dt) : 1
     drag.yaw += (softClamp(drag.rawYaw, maxY) - drag.yaw) * followEase
     drag.pitch += (softClamp(drag.rawPitch, maxP) - drag.pitch) * followEase
 
@@ -1415,117 +2409,135 @@ export function initHeroThree(host: HTMLElement, opts: HeroOptions = {}): HeroTh
       pivot.rotation.y * CONFIG.parallax.fieldFollow,
       0,
     )
-    gDecorStatic.rotation.set(
-      pivot.rotation.x * CONFIG.parallax.decorStaticFollow,
-      pivot.rotation.y * CONFIG.parallax.decorStaticFollow,
-      0,
-    )
-    gDecorDrift.rotation.set(
-      pivot.rotation.x * CONFIG.parallax.decorFollow,
-      pivot.rotation.y * CONFIG.parallax.decorFollow,
-      0,
-    )
 
-    // Depth follows how far the viewer has turned the figure; idle sway and drift stay flat.
+    // Depth morph tracks manual rotation / "Real distances" toggle
     const depthGoal = sstep(depthStart, depthFull, Math.hypot(drag.yaw, drag.pitch))
     depthCur += (depthGoal - depthCur) * (dt > 0 ? 1 - Math.exp(-CONFIG.depth.ease * dt) : 1)
+
     const hk = dt > 0 ? 1 - Math.exp(-CONFIG.hot.ease * dt) : 1
     for (let i = 0; i < nStars; i++) {
       hotCur[i] += (hotTarget[i] - hotCur[i]) * hk
       hotAttr.setX(i, hotCur[i])
+      starHotArr[i] = hotCur[i]
+      liveStarPos[i].lerpVectors(flatV[i], deepV[i], depthCur)
     }
     hotAttr.needsUpdate = true
-    starMat.uniforms.uDepth.value = depthCur
-    lineMat.uniforms.uDepth.value = depthCur
-    for (let i = 0; i < nStars; i++) uStarPos[i].lerpVectors(flatV[i], deepV[i], depthCur)
+
+    for (let s = 0; s < edgeIndices.length; s++) {
+      const [ia, ib] = edgeIndices[s]
+      const eh = Math.max(hotCur[ia], hotCur[ib])
+      const b = s * 4
+      edgeHotAttr.setX(b, eh)
+      edgeHotAttr.setX(b + 1, eh)
+      edgeHotAttr.setX(b + 2, eh)
+      edgeHotAttr.setX(b + 3, eh)
+    }
+    edgeHotAttr.needsUpdate = true
 
     const hasPointer = pointerTarget.x < 8 && !coarse && !reduced && dt > 0
     if (hasPointer) {
-      if (pointerCur.x > 8) pointerCur.x = pointerTarget.x
+      if (pointerCur.x > 8) {
+        pointerCur.x = pointerTarget.x
+        pointerCur.y = pointerTarget.y
+      }
       const e = 1 - Math.exp(-CONFIG.parallax.damping * dt)
       pointerCur.x += (pointerTarget.x - pointerCur.x) * e
       pointerCur.y += (pointerTarget.y - pointerCur.y) * e
     }
 
-    starMat.uniforms.uTime.value = time
-    starMat.uniforms.uReveal.value = revealCurve(time)
-    starMat.uniforms.uTwinkle.value = reduced || heroProgress > 0.4 ? 0 : 1
-    starMat.uniforms.uPointerNDC.value.set(hasPointer ? pointerCur.x : 9, hasPointer ? pointerCur.y : 9)
-    starMat.uniforms.uExposure.value = CONFIG.lighting.exposure * (1 - heroProgress * 0.7)
-
-    lineMat.uniforms.uTrace.value = traceCurve(time)
-    lineMat.uniforms.uPulseEnabled.value = pulseSeg >= 0 && !reduced ? 1 : 0
-    lineMat.uniforms.uPulse.value.set(pulseSeg, pulseHead(time))
-
-    fieldMat.uniforms.uTime.value = time
-    fieldMat.uniforms.uReveal.value = clamp01((time - CONFIG.reveal.fieldDelay) / CONFIG.reveal.fieldSec)
-    fieldMat.uniforms.uTwinkle.value = reduced || heroProgress > 0.4 ? 0 : 1
-
-    if (hazeMat) {
-      hazeMat.uniforms.uAlpha.value =
-        CONFIG.lighting.hazeAlpha * (1 + CONFIG.haze.wob * Math.sin((time * TWO_PI) / CONFIG.haze.periodSec)) * (1 - heroProgress)
-    }
-
-    for (const lobe of auraLobes) {
-      const a = (time * TWO_PI) / lobe.driftPeriod + lobe.phase
-      lobe.mesh.position.set(
-        lobe.x + Math.cos(a) * lobe.driftR,
-        lobe.y + Math.sin(a * 0.7) * lobe.driftR * 0.6,
-        lobe.mesh.position.z,
-      )
-      lobe.mat.uniforms.uAlpha.value =
-        lobe.alpha * (1 + CONFIG.haze.wob * Math.sin((time * TWO_PI) / CONFIG.aura.periodSec + lobe.phase)) * (1 - heroProgress)
-    }
-
+    const scrollFade = 1 - heroProgress * 0.72
     camera.position.x = hasPointer ? pointerCur.x * CONFIG.parallax.camera : 0
     camera.position.y = hasPointer ? -pointerCur.y * CONFIG.parallax.camera : 0
     camera.position.z = baseCamZ + heroProgress * 1.4
     camera.lookAt(0, 0, 0)
-    updateOverlay()
+    camera.updateMatrixWorld()
 
+    projectPointerToPlate(hasPointer, dt)
+
+    // Balance dial gently responds to pointer horizontal weight & drag yaw
+    const tiltTarget = reduced
+      ? 0
+      : clampN(
+          (pointerLocalCur.x < 20 ? pointerLocalCur.x * 0.055 : 0) + drag.yaw * 0.22 + Math.sin(time * 0.28) * 0.025,
+          -0.28,
+          0.28,
+        )
+    tiltCur += (tiltTarget - tiltCur) * (dt > 0 ? 1 - Math.exp(-3.5 * dt) : 1)
+
+    // Update Stage 0 shaders
+    astroMat.uniforms.uTime.value = time
+    astroMat.uniforms.uReveal.value = reduced ? 1 : sstep(0, CONFIG.reveal.astroSec, time)
+    astroMat.uniforms.uTheme.value = themeCur
+    astroMat.uniforms.uDepth.value = depthCur
+    astroMat.uniforms.uScrollFade.value = scrollFade
+    astroMat.uniforms.uTilt.value = tiltCur
+    astroMat.uniforms.uWorldPerPx.value = (2 * camera.position.z * Math.tan(fovHalfRad)) / Math.max(1, surfaceH)
+
+    starMat.uniforms.uTime.value = time
+    starMat.uniforms.uReveal.value = revealCurve(time)
+    starMat.uniforms.uDepth.value = depthCur
+    starMat.uniforms.uTheme.value = themeCur
+    starMat.uniforms.uTwinkle.value = reduced || heroProgress > 0.4 ? 0 : 1
+    starMat.uniforms.uPointerNDC.value.set(hasPointer ? pointerCur.x : 9, hasPointer ? pointerCur.y : 9)
+    starMat.uniforms.uExposure.value = CONFIG.stars.exposure * scrollFade
+
+    lineMat.uniforms.uTime.value = time
+    lineMat.uniforms.uTrace.value = traceCurve(time)
+    lineMat.uniforms.uDepth.value = depthCur
+    lineMat.uniforms.uTheme.value = themeCur
+    lineMat.uniforms.uScrollFade.value = scrollFade
+    lineMat.uniforms.uPulseEnabled.value = pulseSeg >= 0 && !reduced ? 1 : 0
+    lineMat.uniforms.uPulse.value.set(pulseSeg, pulseHead(time))
+
+    tetherMat.uniforms.uDepth.value = depthCur
+    tetherMat.uniforms.uTheme.value = themeCur
+    tetherMat.uniforms.uScrollFade.value = scrollFade
+
+    fieldMat.uniforms.uTime.value = time
+    fieldMat.uniforms.uReveal.value = reduced ? 1 : clamp01((time - CONFIG.reveal.fieldDelay) / CONFIG.reveal.fieldSec)
+    fieldMat.uniforms.uTheme.value = themeCur
+    fieldMat.uniforms.uScrollFade.value = scrollFade
+    fieldMat.uniforms.uTwinkle.value = reduced || heroProgress > 0.4 ? 0 : 1
+
+    // Step & update Stage 1 GPGPU Geodesic Filament Stream
+    if (streamMat) {
+      if (gpuSim && !reduced && dt > 0) {
+        simTickCounter++
+        if (simTickCounter % simFrameSkip === 0) {
+          gpuSim.stepSim(Math.min(dt * simFrameSkip, 0.033))
+          streamMat.uniforms.uPosTex.value = gpuSim.posRT[gpuSim.ping].texture
+          streamMat.uniforms.uVelTex.value = gpuSim.velRT[gpuSim.ping].texture
+        }
+      }
+      streamMat.uniforms.uTime.value = time
+      streamMat.uniforms.uDepth.value = depthCur
+      streamMat.uniforms.uTheme.value = themeCur
+      streamMat.uniforms.uScrollFade.value = scrollFade
+      streamMat.uniforms.uReveal.value = reduced ? 1 : sstep(0, CONFIG.sim.fadeInSec, time - streamBootTime)
+    }
+
+    updateOverlay()
     renderer.render(scene, camera)
   }
 
-  const revealCurve = (t: number) => (reduced ? 1 : Math.pow(clamp01(t / CONFIG.reveal.starsSec), 0.6))
-  const TRACE_TOTAL = 1 + (LIBRA_LINES.length - 1) * CONFIG.lines.traceStagger
-  const traceCurve = (t: number) =>
-    reduced
-      ? TRACE_TOTAL
-      : clamp01((t - CONFIG.reveal.starsSec * 0.5) / CONFIG.reveal.linesSec) * TRACE_TOTAL
+  const canRunLoop = () => !destroyed && !reduced && heroVisible && !docHidden && !contextLost
 
-  const pulseHead = (t: number) => {
-    if (pulseSeg < 0 || reduced) return -1
-    const ph = ((t - 1) % CONFIG.pulse.periodSec) / CONFIG.pulse.periodSec
-    return ph >= 0 && ph <= 0.35 ? ph / 0.35 : -1
-  }
-
-  const pickPulseSegment = () => {
-    if (!CONFIG.pulse.enabled || reduced) {
-      pulseSeg = -1
-      return
-    }
-    pulseSeg = (pulseSeg + 2) % LIBRA_LINES.length
-  }
-
-  let lastPulseChange = 0
-  const updatePulse = (now: number) => {
-    if (time - lastPulseChange > CONFIG.pulse.periodSec) {
-      lastPulseChange = time
-      pickPulseSegment()
-    }
-    void now
+  const stopLoop = () => {
+    if (raf) cancelAnimationFrame(raf)
+    raf = 0
+    prevNow = 0
   }
 
   const tick = () => {
+    raf = 0
+    if (!canRunLoop()) return
     raf = requestAnimationFrame(tick)
-    if (!heroVisible || docHidden || contextLost) {
-      prevNow = 0
-      return
-    }
+
     const now = performance.now()
     const dt = prevNow ? Math.min((now - prevNow) / 1000, 0.05) : 0.016
     prevNow = now
 
+    // Adaptive quality governor: steps down DPR, then particle count / sim cadence / caustic detail
     if (govState === "warmup") {
       govCount++
       if (govCount >= CONFIG.quality.warmupFrames) {
@@ -1534,40 +2546,41 @@ export function initHeroThree(host: HTMLElement, opts: HeroOptions = {}): HeroTh
         emaFrameMs = 16
       }
     } else {
-      if (dt > 0) emaFrameMs += (dt * 1000 - emaFrameMs) * 0.05
+      if (dt > 0) emaFrameMs += (dt * 1000 - emaFrameMs) * 0.06
       govCount++
-      if (govCount >= CONFIG.quality.sampleFrames && now - lastStepDown > CONFIG.quality.recheckMs) {
+      if (govCount >= CONFIG.quality.sampleFrames && now - lastGovChange > CONFIG.quality.recheckMs) {
         govCount = 0
-        if (emaFrameMs > CONFIG.quality.frameMs && dprState.value > 1) {
-          dprState.value = Math.max(1, dprState.value - CONFIG.quality.dprStep)
-          renderer.setPixelRatio(dprState.value)
-          applySize()
-          lastStepDown = now
+        if (emaFrameMs > CONFIG.quality.highFrameMs) {
+          if (dprState.value > 1) {
+            dprState.value = Math.max(1, dprState.value - CONFIG.quality.dprStep)
+            renderer.setPixelRatio(dprState.value)
+            applySize()
+          } else if (qualityLevel > 0) {
+            qualityLevel--
+            applyQualityTier()
+          }
+          lastGovChange = now
+        } else if (emaFrameMs < CONFIG.quality.lowFrameMs && qualityLevel < 3) {
+          qualityLevel++
+          applyQualityTier()
+          lastGovChange = now
         }
       }
     }
 
-    updatePulse(now)
+    updatePulse()
     step(dt)
   }
 
-  const startLoop = () => {
-    if (raf || reduced) return
+  const ensureLoop = () => {
+    if (!canRunLoop() || raf) return
     prevNow = 0
-    time = 0
-    lastPulseChange = 0
-    pulseSeg = -1
     raf = requestAnimationFrame(tick)
-  }
-
-  const stopLoop = () => {
-    if (raf) cancelAnimationFrame(raf)
-    raf = 0
-    prevNow = 0
   }
 
   const applyMotionMode = () => {
     depthBtn.hidden = reduced
+    updateCursor(false)
     if (reduced) {
       holdSide = false
       depthBtn.setAttribute("aria-pressed", "false")
@@ -1579,20 +2592,26 @@ export function initHeroThree(host: HTMLElement, opts: HeroOptions = {}): HeroTh
       drag.pitch = 0
       pivot.rotation.set(0, 0, 0)
       fieldPts.rotation.set(0, 0, 0)
-      gDecorStatic.rotation.set(0, 0, 0)
-      gDecorDrift.rotation.set(0, 0, 0)
+      themeCur = themeTarget
+      if (streamMat) streamMat.uniforms.uUseGpu.value = 0
       step(0)
     } else {
-      startLoop()
+      if (streamMat && gpuSim) streamMat.uniforms.uUseGpu.value = 1
+      ensureLoop()
     }
   }
 
+  // Observers & listeners (managed via AbortController for leak-free cleanup)
+  const ac = new AbortController()
+  const { signal } = ac
+
   let resizeQueued = false
   const resizeObserver = new ResizeObserver(() => {
-    if (resizeQueued) return
+    if (resizeQueued || destroyed) return
     resizeQueued = true
     requestAnimationFrame(() => {
       resizeQueued = false
+      if (destroyed) return
       applySize()
       readRect()
     })
@@ -1602,100 +2621,161 @@ export function initHeroThree(host: HTMLElement, opts: HeroOptions = {}): HeroTh
 
   const io = new IntersectionObserver(
     entries => {
-      heroVisible = entries[0].isIntersecting
-      if (heroVisible) prevNow = 0
+      heroVisible = entries[0]?.isIntersecting ?? true
+      if (heroVisible) ensureLoop()
+      else stopLoop()
     },
     { threshold: 0 },
   )
   io.observe(heroEl)
 
-  const onVisibility = () => {
-    docHidden = document.visibilityState === "hidden"
-    if (!docHidden) prevNow = 0
-  }
-  const onContextLost = (e: Event) => {
-    e.preventDefault()
-    contextLost = true
-    prevNow = 0
-  }
-  const onContextRestored = () => {
-    contextLost = false
-    prevNow = 0
-  }
-
-  document.addEventListener("visibilitychange", onVisibility)
-  reduceMql.addEventListener("change", onReduceChange)
-
   const themeObs = new MutationObserver(() => applyTheme())
   themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] })
-  window.addEventListener("scroll", onScroll, { passive: true })
-  window.addEventListener("pointermove", onPointerMove, { passive: true })
-  window.addEventListener("blur", onDragUp)
-  host.addEventListener("pointerdown", onPointerDown)
-  host.addEventListener("pointermove", onDragMove)
-  heroEl.addEventListener("pointerleave", onPointerLeave)
-  window.addEventListener("pointerup", onDragUp)
-  window.addEventListener("pointercancel", onDragUp)
+
+  document.addEventListener(
+    "visibilitychange",
+    () => {
+      docHidden = document.visibilityState === "hidden"
+      if (docHidden) stopLoop()
+      else ensureLoop()
+    },
+    { signal },
+  )
+  reduceMql.addEventListener(
+    "change",
+    () => {
+      reduced = reduceMql.matches
+      applyMotionMode()
+    },
+    { signal },
+  )
+
+  window.addEventListener("scroll", onScroll, { passive: true, signal })
+  window.addEventListener("pointermove", onPointerMove, { passive: true, signal })
+  window.addEventListener("blur", onDragUp, { signal })
+  window.addEventListener("pointerup", onDragUp, { signal })
+  window.addEventListener("pointercancel", onDragUp, { signal })
+  host.addEventListener("pointerdown", onPointerDown, { signal })
+  host.addEventListener("pointermove", onDragMove, { signal })
+  heroEl.addEventListener("pointerleave", onPointerLeave, { signal })
+
   for (const b of starBtns) {
-    b.el.addEventListener("click", () => opts.onSelect?.(b.id))
-    b.el.addEventListener("pointerenter", () => {
-      hoverFlag[b.idx] = 1
-      refreshHot(b.idx)
-    })
-    b.el.addEventListener("pointerleave", () => {
-      hoverFlag[b.idx] = 0
-      refreshHot(b.idx)
-    })
-    b.el.addEventListener("focus", () => {
-      focusFlag[b.idx] = b.el.matches(":focus-visible") ? 1 : 0
-      refreshHot(b.idx)
-    })
-    b.el.addEventListener("blur", () => {
-      focusFlag[b.idx] = 0
-      refreshHot(b.idx)
-    })
-    // A drag that starts on a star still turns the figure.
-    b.el.addEventListener("pointerdown", onPointerDown)
-    b.el.addEventListener("pointermove", onDragMove)
+    b.el.addEventListener(
+      "click",
+      () => {
+        if (drag.justDragged) {
+          drag.justDragged = false
+          return
+        }
+        opts.onSelect?.(b.id)
+      },
+      { signal },
+    )
+    b.el.addEventListener(
+      "pointerenter",
+      () => {
+        hoverFlag[b.idx] = 1
+        refreshHot(b.idx)
+      },
+      { signal },
+    )
+    b.el.addEventListener(
+      "pointerleave",
+      () => {
+        hoverFlag[b.idx] = 0
+        refreshHot(b.idx)
+      },
+      { signal },
+    )
+    b.el.addEventListener(
+      "focus",
+      () => {
+        focusFlag[b.idx] = b.el.matches(":focus-visible") ? 1 : 0
+        refreshHot(b.idx)
+      },
+      { signal },
+    )
+    b.el.addEventListener(
+      "blur",
+      () => {
+        focusFlag[b.idx] = 0
+        refreshHot(b.idx)
+      },
+      { signal },
+    )
+    b.el.addEventListener("pointerdown", onPointerDown, { signal })
+    b.el.addEventListener("pointermove", onDragMove, { signal })
   }
-  depthBtn.addEventListener("click", () => setSide(!holdSide))
-  canvas.addEventListener("webglcontextlost", onContextLost, false)
-  canvas.addEventListener("webglcontextrestored", onContextRestored, false)
+  depthBtn.addEventListener("click", () => setSide(!holdSide), { signal })
 
-  function onReduceChange() {
-    reduced = reduceMql.matches
-    applyMotionMode()
-  }
+  canvas.addEventListener(
+    "webglcontextlost",
+    e => {
+      e.preventDefault()
+      contextLost = true
+      stopLoop()
+    },
+    { signal },
+  )
+  canvas.addEventListener(
+    "webglcontextrestored",
+    () => {
+      contextLost = false
+      // Re-allocate & re-seed GPGPU ping-pong render targets after context loss
+      if (gpuSim && streamMat) {
+        const { simSize, texType } = gpuSim
+        gpuSim.dispose()
+        gpuSim = initGpuSim(simSize, texType)
+        streamMat.uniforms.uPosTex.value = gpuSim.posRT[gpuSim.ping].texture
+        streamMat.uniforms.uVelTex.value = gpuSim.velRT[gpuSim.ping].texture
+      }
+      applySize()
+      applyTheme()
+      if (reduced) step(0)
+      else ensureLoop()
+    },
+    { signal },
+  )
 
+  // Fast Frame-1 Boot: render Stage 0 immediately, then schedule Stage 1 GPGPU simulation
   readRect()
   applySize()
   applyTheme()
+  step(0)
   applyMotionMode()
 
+  bootTimer = window.setTimeout(() => {
+    bootTimer = null
+    bootStreamStage()
+  }, CONFIG.sim.bootDelayMs)
+
   const destroy = () => {
+    destroyed = true
     if (active && active.host === host) active = null
+    if (bootTimer !== null) {
+      window.clearTimeout(bootTimer)
+      bootTimer = null
+    }
     stopLoop()
+    ac.abort()
     resizeObserver.disconnect()
     io.disconnect()
     themeObs.disconnect()
-    document.removeEventListener("visibilitychange", onVisibility)
-    reduceMql.removeEventListener("change", onReduceChange)
-    window.removeEventListener("scroll", onScroll)
-    window.removeEventListener("pointermove", onPointerMove)
-    window.removeEventListener("blur", onDragUp)
-    host.removeEventListener("pointerdown", onPointerDown)
-    host.removeEventListener("pointermove", onDragMove)
-    heroEl.removeEventListener("pointerleave", onPointerLeave)
-    window.removeEventListener("pointerup", onDragUp)
-    window.removeEventListener("pointercancel", onDragUp)
-    canvas.removeEventListener("webglcontextlost", onContextLost)
-    canvas.removeEventListener("webglcontextrestored", onContextRestored)
+
+    if (gpuSim) {
+      gpuSim.dispose()
+      gpuSim = null
+    }
     for (const g of geometries) g.dispose()
     for (const m of materials) m.dispose()
+    for (const t of textures) t.dispose()
     renderer.dispose()
+
     canvas.remove()
     overlay.remove()
     heroEl.style.removeProperty("isolation")
+    host.style.removeProperty("cursor")
+    host.style.removeProperty("touch-action")
   }
 
   active = { host, destroy }
