@@ -392,6 +392,22 @@ try {
     await page.close()
   }
 
+  // dot grid: a decorative layer that never takes a click and sits behind the content
+  {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+    await page.goto(BASE, { waitUntil: "networkidle" })
+    const dots = await page.evaluate(() => {
+      const cs = getComputedStyle(document.body, "::before")
+      return { image: cs.backgroundImage, events: cs.pointerEvents, z: cs.zIndex, h: parseFloat(cs.height) }
+    })
+    check(
+      "dot grid: drawn, inert, behind the content",
+      dots.image.includes("radial-gradient") && dots.events === "none" && dots.z === "-1" && dots.h >= 720,
+      JSON.stringify(dots),
+    )
+    await page.close()
+  }
+
   // spacing lint: padding, margin and gap literals in site.css sit on the 4px grid
   {
     const css = readFileSync(new URL("../src/styles/site.css", import.meta.url), "utf8")

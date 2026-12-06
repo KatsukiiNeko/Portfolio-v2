@@ -22,6 +22,8 @@
   --c-accent-muted: rgba(140, 169, 134, 0.16); /* active nav, selection */
   --c-on-accent: #0f120f;         /* text on sage */
   --c-danger: #f0a08c;            /* form errors */
+  --c-dot: #8ca986;               /* dot grid */
+  --dot-strength: 0.5;            /* peak opacity of the dot grid under its mask */
 }
 
 [data-theme="light"],
@@ -39,6 +41,8 @@
   --c-accent-muted: rgba(140, 169, 134, 0.28);
   --c-on-accent: #0f120f;
   --c-danger: #8f2f1c;
+  --c-dot: #3d5737;
+  --dot-strength: 0.32;
 }
 
 :root {
@@ -98,6 +102,10 @@
   --radius-control: 10px;
   --radius-card: 16px;
   --line: 1px;
+
+  /* dot grid: pitch and dot size */
+  --dot-pitch: 15px;
+  --dot-size: 1.2px;
 
   /* motion */
   --dur-fast: 180ms;
