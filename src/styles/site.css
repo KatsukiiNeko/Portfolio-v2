@@ -45,7 +45,7 @@
     height: clamp(720px, 130svh, 1400px);
     background-image: radial-gradient(circle, var(--c-dot) var(--dot-size), transparent var(--dot-size));
     background-size: var(--dot-pitch) var(--dot-pitch);
-    --dot-mask: radial-gradient(ellipse 75% 70% at 50% 22%, rgb(0 0 0 / var(--dot-strength)) 0%, transparent 100%);
+    --dot-mask: radial-gradient(ellipse 80% 34% at 50% 18%, rgb(0 0 0 / var(--dot-strength)) 0%, transparent 100%);
     -webkit-mask-image: var(--dot-mask);
     mask-image: var(--dot-mask);
     -webkit-mask-size: 100% 100%;
@@ -125,10 +125,6 @@
     position: relative; display: grid; align-items: center;
     min-height: min(calc(100vh - var(--header-h)), 56rem);
     min-height: min(calc(100svh - var(--header-h)), 56rem);
-    background-image:
-      linear-gradient(to bottom, transparent 0 15%, var(--c-background) 45% 100%),
-      radial-gradient(circle, color-mix(in srgb, var(--c-accent-text) 20%, transparent) 1.2px, transparent 1.2px);
-    background-size: 100% 100%, 17px 17px;
   }
   .hero-wrap { container: hero / inline-size; }
   .hero-inner { display: grid; align-items: center; gap: var(--space-7); padding-block: var(--space-8); }

@@ -39,7 +39,7 @@
 
   .star-depth {
     /* beside the "Libra" caption under the figure, so no star or label ever lands on it */
-    position: absolute; left: calc(var(--host-x, 0px) + var(--host-w, 0px) / 2 + 36px); top: calc(var(--host-y, 0px) + var(--host-h, 0px) + 6px);
+    position: absolute; left: calc(var(--host-x, 0px) + var(--host-w, 0px) / 2); top: calc(var(--host-y, 0px) + var(--host-h, 0px) + 32px); transform: translateX(-50%);
     min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--c-border-strong); border-radius: 999px;
     background: var(--c-background); color: var(--c-foreground-muted);
     font-family: var(--font-mono); font-size: var(--text-meta); pointer-events: auto; touch-action: manipulation;
