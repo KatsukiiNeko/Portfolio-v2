@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react"
+import { AnimatePresence, motion } from "motion/react"
 import { profile } from "../data/profile"
+import { dur, ease } from "../motion"
 
 const links = [
+  { id: "hero", label: "Home" },
   { id: "work", label: "Work" },
   { id: "design", label: "Design" },
   { id: "about", label: "About" },
@@ -51,7 +54,12 @@ export default function Nav() {
   const isDark = theme === "dark"
 
   return (
-    <header className="header">
+    <motion.header
+      className="header"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: dur.reveal, ease }}
+    >
       <nav className="wrap header-inner" aria-label="Main navigation">
         <a className="brand" href="#top">
           <svg
@@ -76,6 +84,14 @@ export default function Nav() {
                   href={`#${link.id}`}
                   aria-current={active === link.id ? "true" : undefined}
                 >
+                  {active === link.id && (
+                    <motion.span
+                      layoutId="nav-pill"
+                      className="nav-pill"
+                      aria-hidden="true"
+                      transition={{ duration: dur.base, ease }}
+                    />
+                  )}
                   {link.label}
                 </a>
               </li>
@@ -143,21 +159,32 @@ export default function Nav() {
         </div>
       </nav>
 
-      <div className="mobile-menu" id="mobile-menu" hidden={!open}>
-        <ul>
-          {links.map(link => (
-            <li key={link.id}>
-              <a
-                href={`#${link.id}`}
-                aria-current={active === link.id ? "true" : undefined}
-                onClick={() => setOpen(false)}
-              >
-                {link.label}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </header>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            className="mobile-menu"
+            id="mobile-menu"
+            key="mobile-menu"
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0, transition: { duration: dur.base, ease } }}
+            exit={{ opacity: 0, y: -8, transition: { duration: dur.fast, ease } }}
+          >
+            <ul>
+              {links.map(link => (
+                <li key={link.id}>
+                  <a
+                    href={`#${link.id}`}
+                    aria-current={active === link.id ? "true" : undefined}
+                    onClick={() => setOpen(false)}
+                  >
+                    {link.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.header>
   )
 }

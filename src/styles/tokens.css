@@ -1,22 +1,26 @@
 /* Single source of truth for color, type, space, shape and motion.
    Brand pair: sage #8CA986 (acts) and sand #EADFCF (speaks).
-   Never set sage text on sand or sand text on sage (1.96:1). */
+   Never set sage text on sand or sand text on sage (1.96:1).
+
+   Space   one 4px unit; every step is a whole multiple of it.
+   Type    fluid sizes through clamp(); measures in ch so line length follows the font.
+   Motion  three durations and one curve. src/motion.ts mirrors them for motion/react. */
 
 :root,
 [data-theme="dark"],
 [data-theme="light"] .inverted {
-  --c-background: #121611;        /* page ground */
-  --c-surface: #1a2018;           /* inputs, strip, tiles, row hover */
-  --c-surface-elevated: #232a20;  /* dialog */
+  --c-background: #0f120f;        /* page ground: graphite with a trace of green */
+  --c-surface: #161a15;           /* inputs, strip, tiles, row hover */
+  --c-surface-elevated: #1e231c;  /* dialog */
   --c-foreground: #eadfcf;        /* primary text */
   --c-foreground-muted: #b5ae9f;  /* secondary text, metadata */
-  --c-border: rgba(234, 223, 207, 0.14); /* decorative hairline */
+  --c-border: rgba(234, 223, 207, 0.12); /* decorative hairline */
   --c-border-strong: #6f7c69;     /* inputs, ghost and icon buttons */
   --c-accent: #8ca986;            /* primary button fill */
   --c-accent-hover: #a4bd9f;
   --c-accent-text: #8ca986;       /* links, meta, focus ring */
   --c-accent-muted: rgba(140, 169, 134, 0.16); /* active nav, selection */
-  --c-on-accent: #121611;         /* text on sage */
+  --c-on-accent: #0f120f;         /* text on sage */
   --c-danger: #f0a08c;            /* form errors */
 }
 
@@ -33,17 +37,18 @@
   --c-accent-hover: #9db897;
   --c-accent-text: #3d5737;
   --c-accent-muted: rgba(140, 169, 134, 0.28);
-  --c-on-accent: #121611;
+  --c-on-accent: #0f120f;
   --c-danger: #8f2f1c;
 }
 
 :root {
-  --c-scrim: rgba(10, 13, 9, 0.85);
+  --c-scrim: rgba(8, 10, 8, 0.86);
 
   --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
 
+  /* type scale */
   --text-h1: clamp(2.75rem, 1.4rem + 6vw, 6rem);
   --text-h2: clamp(2rem, 1.4rem + 2.4vw, 3.25rem);
   --text-h3: clamp(1.375rem, 1.2rem + 0.8vw, 2rem);
@@ -55,20 +60,36 @@
   --text-small: 0.875rem;
   --text-meta: 0.8125rem;
 
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 24px;
-  --space-6: 32px;
-  --space-7: 48px;
-  --space-8: 64px;
-  --space-9: 96px;
-  --space-10: 128px;
+  --leading-display: 0.98;
+  --leading-heading: 1.08;
+  --leading-body: 1.7;
+  --tracking-display: -0.035em;
+  --tracking-heading: -0.025em;
 
+  /* line length: about 66 characters is the comfortable ceiling for prose */
+  --measure-prose: 62ch;
+  --measure-lead: 36ch;
+
+  /* space: one unit, whole multiples */
+  --space-unit: 4px;
+  --space-1: calc(var(--space-unit) * 1);   /*   4 */
+  --space-2: calc(var(--space-unit) * 2);   /*   8 */
+  --space-3: calc(var(--space-unit) * 3);   /*  12 */
+  --space-4: calc(var(--space-unit) * 4);   /*  16 */
+  --space-5: calc(var(--space-unit) * 6);   /*  24 */
+  --space-6: calc(var(--space-unit) * 8);   /*  32 */
+  --space-7: calc(var(--space-unit) * 12);  /*  48 */
+  --space-8: calc(var(--space-unit) * 16);  /*  64 */
+  --space-9: calc(var(--space-unit) * 24);  /*  96 */
+  --space-10: calc(var(--space-unit) * 32); /* 128 */
+
+  /* fluid rhythm between larger blocks */
+  --gap-block: clamp(var(--space-7), 6vw, var(--space-9));
+  --section-y: clamp(var(--space-8), 9vw, var(--space-10));
+
+  /* layout: one container, one gutter, shared by header, sections and footer */
   --container: 1080px;
   --gutter: clamp(20px, 4vw, 48px);
-  --section-y: clamp(64px, 9vw, 128px);
   --header-h: 72px;
   --control-h: 48px;
   --target: 44px;
@@ -78,8 +99,14 @@
   --radius-card: 16px;
   --line: 1px;
 
-  --dur-hover: 160ms;
-  --dur-panel: 240ms;
-  --dur-reveal: 480ms;
-  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  /* motion */
+  --dur-fast: 180ms;
+  --dur-base: 360ms;
+  --dur-reveal: 560ms;
+  --dur-slow: 650ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  /* earlier names, kept so existing rules keep working */
+  --dur-hover: var(--dur-fast);
+  --dur-panel: var(--dur-base);
+  --ease: var(--ease-out);
 }

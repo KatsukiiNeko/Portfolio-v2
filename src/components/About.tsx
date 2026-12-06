@@ -1,6 +1,6 @@
 import Reveal from "./Reveal"
 import { profile } from "../data/profile"
-import { education, recognition, toolbox } from "../data/resume"
+import { education, recognition } from "../data/resume"
 
 export default function About() {
   return (
@@ -46,17 +46,6 @@ export default function About() {
             </div>
           </div>
 
-          <div className="panel">
-            <h3>Toolbox</h3>
-            <dl className="list">
-              {toolbox.map(row => (
-                <div key={row.group} className="list-row">
-                  <dt className="list-key meta meta-accent">{row.group}</dt>
-                  <dd className="list-value">{row.items}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
         </div>
       </Reveal>
     </section>

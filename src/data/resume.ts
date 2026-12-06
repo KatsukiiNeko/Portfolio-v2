@@ -12,9 +12,9 @@ export const recognition = {
   detail: "Consolation prize",
 }
 
-export const toolbox = [
-  { group: "Languages", items: "HTML, CSS, JavaScript, Python, C#, Swift" },
-  { group: "Frameworks", items: "React, Vite, SwiftUI, Unity" },
-  { group: "Design", items: "Photoshop, Illustrator, video editing, color grading" },
-  { group: "Workflow", items: "Git, GitHub, Vercel" },
+export const techStack = [
+  { group: "GitHub", items: "Open source", icons: ["github"] },
+  { group: "Swift", items: "Native iOS", icons: ["swift"] },
+  { group: "Python", items: "Automation", icons: ["python"] },
+  { group: "JavaScript / TypeScript", items: "Web", icons: ["javascript", "typescript"] },
 ]

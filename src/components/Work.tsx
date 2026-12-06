@@ -1,4 +1,4 @@
-import Reveal from "./Reveal"
+import Reveal, { RevealGroup, RevealItem } from "./Reveal"
 import SectionHeading from "./SectionHeading"
 import { features, moreProjects } from "../data/projects"
 
@@ -67,9 +67,9 @@ export default function Work() {
 
         <div className="more">
           <h3>More on GitHub</h3>
-          <ul className="rows">
+          <RevealGroup as="ul" className="rows">
             {moreProjects.map(project => (
-              <li key={project.title} data-project={project.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}>
+              <RevealItem as="li" key={project.title} data-project={project.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}>
                 <a
                   className="row"
                   href={project.href}
@@ -79,10 +79,13 @@ export default function Work() {
                   <span className="row-title">{project.title}</span>
                   <span className="row-desc">{project.description}</span>
                   <span className="row-stack meta meta-accent">{project.stack}</span>
+                  <svg className="row-arrow" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M5 15 15 5M7 5h8v8" />
+                  </svg>
                 </a>
-              </li>
+              </RevealItem>
             ))}
-          </ul>
+          </RevealGroup>
         </div>
       </div>
     </section>

@@ -1,5 +1,6 @@
 import { chromium } from "playwright"
 import { spawn } from "node:child_process"
+import { readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { setTimeout as sleep } from "node:timers/promises"
 
@@ -50,9 +51,17 @@ try {
       m.overflow <= 1,
       `overflow=${m.overflow}`,
     )
-    check(`@${width} 5 section headings`, m.h2 === 5, `h2=${m.h2}`)
+    check(`@${width} 6 section headings`, m.h2 === 6, `h2=${m.h2}`)
     check(`@${width} nav stays one line`, m.header <= 80, `h=${m.header}px`)
     check(`@${width} console clean`, errors.length === 0, errors.join(" | "))
+
+    // header, hero, section headings and footer all start on the same content edge
+    const edges = await page.evaluate(() => {
+      const left = s => document.querySelector(s)?.getBoundingClientRect().left ?? NaN
+      return [".brand", ".hero-copy", "#work-title", ".footer-inner"].map(left)
+    })
+    const drift = Math.max(...edges) - Math.min(...edges)
+    check(`@${width} one content edge (header, hero, work, footer)`, drift <= 1, `drift=${drift.toFixed(2)}px`)
     await page.close()
   }
 
@@ -101,8 +110,10 @@ try {
     const opened = await page.isVisible('[role="dialog"]')
     const focused = await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'))
     await page.keyboard.press("Escape")
-    await page.waitForTimeout(400)
-    const closed = !(await page.isVisible('[role="dialog"]'))
+    // the dialog leaves with a short fade while its image flies back to the gallery
+    const closed = await page
+      .waitForSelector('[role="dialog"]', { state: "detached", timeout: 1500 })
+      .then(() => true, () => false)
     check("modal opens", opened)
     check("modal traps focus", focused)
     check("modal closes on Escape", closed)
@@ -220,7 +231,7 @@ try {
     check("landscape: hero within 1.75 screens", geo.hero <= geo.vh * 1.75, `${geo.hero}/${geo.vh}px`)
 
     await page.click('button[aria-label="Toggle navigation menu"]')
-    await page.waitForTimeout(300)
+    await page.waitForTimeout(500)
     const menu = await page.evaluate(() => {
       const el = document.getElementById("mobile-menu")
       const r = el.getBoundingClientRect()
@@ -248,6 +259,150 @@ try {
       JSON.stringify(first),
     )
     await page.close()
+  }
+
+  // hero geometry: the text block and the constellation share one centre line, and the hero
+  // fills the first screen below the header
+  for (const [width, height] of [
+    [1024, 768],
+    [1280, 900],
+    [1440, 900],
+    [1920, 1080],
+  ]) {
+    const page = await browser.newPage({ viewport: { width, height } })
+    await page.goto(BASE, { waitUntil: "networkidle" })
+    await page.waitForTimeout(1800)
+    const g = await page.evaluate(() => {
+      const r = s => document.querySelector(s).getBoundingClientRect()
+      const copy = r(".hero-copy")
+      const scene = r(".hero-scene")
+      const hero = r("#hero")
+      return {
+        dy: copy.top + copy.height / 2 - (scene.top + scene.height / 2),
+        heroH: hero.height,
+        want: Math.min(innerHeight - r(".header").height, 896),
+        heroMid: hero.top + hero.height / 2,
+        copyMid: copy.top + copy.height / 2,
+      }
+    })
+    check(`@${width} hero text and constellation share one centre line`, Math.abs(g.dy) <= 2, `dy=${g.dy.toFixed(1)}px`)
+    check(`@${width} hero fills the first screen`, g.heroH >= g.want - 1, `${Math.round(g.heroH)}px vs ${Math.round(g.want)}px`)
+    check(`@${width} hero content is centred in the hero`, Math.abs(g.copyMid - g.heroMid) <= 2, `off=${(g.copyMid - g.heroMid).toFixed(1)}px`)
+    await page.close()
+  }
+
+  // line length: no paragraph runs past 80 characters per line
+  for (const width of [390, 1440]) {
+    const page = await browser.newPage({ viewport: { width, height: 900 } })
+    await page.goto(BASE, { waitUntil: "networkidle" })
+    await page.waitForTimeout(1500)
+    const widest = await page.evaluate(() => {
+      let worst = { cpl: 0, text: "" }
+      const nodes = document.querySelectorAll(".hero-lead, .lead, .greeting, .feature-body .muted, .split-main .muted, .row-desc")
+      for (const el of nodes) {
+        const t = [...el.childNodes].find(n => n.nodeType === 3 && n.textContent.trim().length > 40)
+        if (!t) continue
+        const text = t.textContent
+        const lines = new Map()
+        const range = document.createRange()
+        for (let i = 0; i < text.length; i++) {
+          range.setStart(t, i)
+          range.setEnd(t, i + 1)
+          const rect = range.getClientRects()[0]
+          if (!rect) continue
+          const key = Math.round(rect.top)
+          lines.set(key, (lines.get(key) ?? 0) + 1)
+        }
+        const cpl = Math.max(...lines.values())
+        if (cpl > worst.cpl) worst = { cpl, text: text.trim().slice(0, 30) }
+      }
+      return worst
+    })
+    check(`@${width} paragraphs stay under 80 characters per line`, widest.cpl <= 80, `${widest.cpl} ("${widest.text}")`)
+    await page.close()
+  }
+
+  // scroll progress follows the page from 0 to 1
+  {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+    await page.goto(BASE, { waitUntil: "networkidle" })
+    const scale = () =>
+      page.evaluate(() => new DOMMatrix(getComputedStyle(document.querySelector(".progress")).transform).a)
+    const top = await scale()
+    await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: "instant" }))
+    await page.waitForTimeout(300)
+    const bottom = await scale()
+    check("scroll progress runs from 0 to 1", top < 0.02 && bottom > 0.98, `top=${top.toFixed(3)} bottom=${bottom.toFixed(3)}`)
+    await page.close()
+  }
+
+  // reduced motion: content is there at once, scroll is not smoothed, the 3D frame stands still
+  {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" })
+    const page = await context.newPage()
+    const errors = []
+    page.on("console", m => m.type() === "error" && errors.push(m.text()))
+    await page.goto(BASE, { waitUntil: "networkidle" })
+    await page.waitForTimeout(150)
+    const state = await page.evaluate(() => ({
+      word: getComputedStyle(document.querySelector("#hero h1 .word > span")).opacity,
+      transform: getComputedStyle(document.querySelector("#hero h1 .word > span")).transform,
+      smooth: getComputedStyle(document.documentElement).scrollBehavior,
+      overflow: document.documentElement.scrollWidth - innerWidth,
+    }))
+    check("reduced motion: hero text visible at once, no offset", state.word === "1" && (state.transform === "none" || state.transform === "matrix(1, 0, 0, 1, 0, 0)"), JSON.stringify(state))
+    check("reduced motion: smooth scrolling off", state.smooth === "auto", state.smooth)
+    await page.waitForTimeout(1500)
+    const box = await page.locator(".hero-scene").boundingBox()
+    const a = await page.screenshot({ clip: box })
+    await page.waitForTimeout(1200)
+    const b = await page.screenshot({ clip: box })
+    check("reduced motion: the 3D frame does not move", a.equals(b))
+    check("reduced motion: console clean", errors.length === 0, errors.join(" | "))
+    await context.close()
+  }
+
+  // dialog: scroll lock while open, focus back on the opener when it closes
+  {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+    const errors = []
+    page.on("console", m => m.type() === "error" && errors.push(m.text()))
+    page.on("pageerror", e => errors.push(String(e)))
+    await page.goto(BASE, { waitUntil: "networkidle" })
+    const opener = page.locator('button[aria-label^="Open details"]').nth(1)
+    await opener.scrollIntoViewIfNeeded()
+    const label = await opener.getAttribute("aria-label")
+    await opener.focus()
+    await opener.press("Enter")
+    await page.waitForTimeout(900)
+    const open = await page.evaluate(() => ({
+      locked: document.body.style.overflow === "hidden",
+      imgVisible: !!document.querySelector("#dialog-img") && document.querySelector("#dialog-img").getBoundingClientRect().height > 100,
+    }))
+    await page.click("#dialog-close")
+    await page.waitForTimeout(900)
+    const after = await page.evaluate(() => ({
+      gone: !document.querySelector('[role="dialog"]'),
+      unlocked: document.body.style.overflow === "",
+      focus: document.activeElement?.getAttribute("aria-label"),
+    }))
+    check("dialog: image shown, page scroll locked", open.locked && open.imgVisible, JSON.stringify(open))
+    check("dialog: closes, unlocks scroll, focus returns to the opener", after.gone && after.unlocked && after.focus === label, JSON.stringify(after))
+    check("dialog: console clean through open and close", errors.length === 0, errors.join(" | "))
+    await page.close()
+  }
+
+  // spacing lint: padding, margin and gap literals in site.css sit on the 4px grid
+  {
+    const css = readFileSync(new URL("../src/styles/site.css", import.meta.url), "utf8")
+    const off = []
+    for (const m of css.matchAll(/(?:^|[\s{;])((?:padding|margin|gap|row-gap|column-gap)[a-z-]*)\s*:\s*([^;}]+)/g)) {
+      for (const px of m[2].matchAll(/(-?\d*\.?\d+)px/g)) {
+        const n = Math.abs(parseFloat(px[1]))
+        if (n > 2 && n % 4 !== 0) off.push(`${m[1]}: ${px[0]}`)
+      }
+    }
+    check("spacing literals sit on the 4px grid", off.length === 0, off.join(", "))
   }
 } finally {
   await browser.close()

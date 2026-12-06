@@ -1,8 +1,10 @@
 import { useCallback, useState } from "react"
+import { motion } from "motion/react"
 import Reveal from "./Reveal"
 import SectionHeading from "./SectionHeading"
 import ProjectModal from "./ProjectModal"
 import { designNote, designPieces, type DesignPiece } from "../data/projects"
+import { dur, ease, pieceLayoutId } from "../motion"
 
 interface PieceFigureProps {
   piece: DesignPiece
@@ -18,7 +20,11 @@ function PieceFigure({ piece, className, onOpen }: PieceFigureProps) {
         aria-label={`Open details for ${piece.title}`}
         onClick={() => onOpen(piece)}
       >
-        <img
+        {/* The same layoutId lives on the dialog image, so opening the piece carries this image there. */}
+        <motion.img
+          layoutId={pieceLayoutId(piece.id)}
+          transition={{ layout: { duration: dur.slow, ease } }}
+          style={{ borderRadius: 16 }}
           src={piece.src}
           width={piece.width}
           height={piece.height}
@@ -52,7 +58,7 @@ export default function Design() {
             />
           </Reveal>
 
-          <Reveal>
+          <Reveal className="design-wrap">
             <div className="design-grid">
               <div className="design-banners">
                 {banners.map(piece => (

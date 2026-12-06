@@ -1,6 +1,7 @@
-import { useEffect, useRef } from "react"
-import { AnimatePresence, motion } from "motion/react"
+import { useEffect, useRef, type Ref } from "react"
+import { AnimatePresence, motion, useIsPresent } from "motion/react"
 import type { DesignPiece } from "../data/projects"
+import { dur, ease, pieceLayoutId } from "../motion"
 
 interface ProjectModalProps {
   piece: DesignPiece | null
@@ -51,54 +52,69 @@ export default function ProjectModal({ piece, onClose }: ProjectModalProps) {
 
   return (
     <AnimatePresence>
-      {piece && (
-        <motion.div
-          className="scrim"
-          id="scrim"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.2 }}
-          onClick={onClose}
-        >
-          <motion.div
-            ref={panel}
-            className="dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="dialog-title"
-            tabIndex={-1}
-            onClick={e => e.stopPropagation()}
-            initial={{ opacity: 0, y: 12, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.98 }}
-            transition={{ duration: 0.24, ease: [0.2, 0.7, 0.2, 1] }}
-          >
-            <img
-              id="dialog-img"
-              src={piece.src}
-              alt={piece.alt}
-              width={piece.width}
-              height={piece.height}
-            />
-            <h3 id="dialog-title">{piece.title}</h3>
-            <p className="muted" id="dialog-desc">
-              {piece.description}
-            </p>
-            <p className="meta" id="dialog-tools">
-              {piece.tools}
-            </p>
-            <button
-              type="button"
-              className="btn btn-ghost"
-              id="dialog-close"
-              onClick={onClose}
-            >
-              Close
-            </button>
-          </motion.div>
-        </motion.div>
-      )}
+      {piece && <ModalBody key={piece.id} piece={piece} panel={panel} onClose={onClose} />}
     </AnimatePresence>
+  )
+}
+
+interface ModalBodyProps {
+  piece: DesignPiece
+  panel: Ref<HTMLDivElement>
+  onClose: () => void
+}
+
+/** The dialog itself. While it plays its exit (the image flying back to the gallery) it is already
+    inert and hidden from assistive tech, so it can never take a click or a keystroke twice. */
+function ModalBody({ piece, panel, onClose }: ModalBodyProps) {
+  const isPresent = useIsPresent()
+
+  return (
+    <motion.div
+      className="scrim"
+      id="scrim"
+      inert={!isPresent}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: dur.base, ease }}
+      onClick={onClose}
+    >
+      {/* The panel only fades. The image inside it is the shared element and carries all the movement. */}
+      <motion.div
+        ref={panel}
+        className="dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-hidden={isPresent ? undefined : true}
+        aria-labelledby="dialog-title"
+        tabIndex={-1}
+        onClick={e => e.stopPropagation()}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: dur.fast, ease }}
+      >
+        <motion.img
+          id="dialog-img"
+          layoutId={pieceLayoutId(piece.id)}
+          transition={{ layout: { duration: dur.slow, ease } }}
+          style={{ borderRadius: 12 }}
+          src={piece.src}
+          alt={piece.alt}
+          width={piece.width}
+          height={piece.height}
+        />
+        <h3 id="dialog-title">{piece.title}</h3>
+        <p className="muted" id="dialog-desc">
+          {piece.description}
+        </p>
+        <p className="meta" id="dialog-tools">
+          {piece.tools}
+        </p>
+        <button type="button" className="btn btn-ghost" id="dialog-close" onClick={onClose}>
+          Close
+        </button>
+      </motion.div>
+    </motion.div>
   )
 }
