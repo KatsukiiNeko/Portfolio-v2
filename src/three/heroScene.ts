@@ -117,7 +117,7 @@ export const CONFIG = {
   stars: {
     baseSize: 52,
     fieldSize: 13,
-    exposure: 1.18,
+    exposure: 1.4,
   },
 
   drag: {
